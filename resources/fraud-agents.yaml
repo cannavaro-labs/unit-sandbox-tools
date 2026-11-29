@@ -1,0 +1,167 @@
+# Example agents for @submilli/unit. NOT applied anywhere and NOT validated by a server dry run.
+# "harbor" is a fictional client program (tags.program on the Unit records).
+#
+# No auth_proxy: it adds credentials only to a program's own HTTP requests, never to a package's.
+# The package reads UNIT_SANDBOX_TOKEN itself; programs (main) can never read a secret.
+#
+# UNVERIFIED prerequisites, not defined here: Space `fraud-ops` with grants for the package, the model and
+# the volume; Volume `fraud-learnings` (read_write); Secret `unit-sandbox-token` (a Unit SANDBOX token).
+# In each rule list the first matching rule decides; anything unmatched is denied.
+# ask-human needs an interactive session: runs that cannot ask are denied.
+apiVersion: agents.submilli.ai/v1
+kind: Agent
+metadata:
+  space: fraud-ops
+  name: fraud-actions
+spec:
+  model: claude-sonnet            # UNVERIFIED: the space must grant a model with this name
+  instructions: |
+    You work Harbor's fraud queue in Unit's sandbox. When asked to act, call the tool. Submilli
+    decides; report what it decided and why. Before working a queue read /state/learnings.md; when a
+    person approves or declines with a reason, append the pattern there.
+  packages: ["@submilli/unit"]    # UNVERIFIED: must be installed from the published repository; scope must match its owner
+  secrets:
+    UNIT_SANDBOX_TOKEN: { secret: unit-sandbox-token }   # UNVERIFIED: use { global_secret: ... } if stored as a GlobalSecret
+  permissions:
+    default: deny
+    "@submilli/unit":
+      - { capability: http.get, filter: 'host == "api.s.unit.sh"', action: allow }
+      - { capability: http.post, filter: 'host == "api.s.unit.sh"', action: allow }
+      - { capability: secrets.get, filter: 'name == "UNIT_SANDBOX_TOKEN"', action: allow }
+    main:
+      # Reads, Harbor only.
+      - { capability: unit.co/customers.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/customers.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/accounts.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/accounts.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/accounts.limits, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/transactions.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/transactions.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/cards.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/cards.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/authorizations.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/authorizations.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/authorizationRequests.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/authorizationRequests.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/events.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/events.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/disputes.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/disputes.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/checkDeposits.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/checkDeposits.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/counterparties.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/payments.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/payments.get, filter: 'program == "harbor"', action: allow }
+      # Changes.
+      - { capability: unit.co/card.freeze, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/account.freeze, filter: 'program == "harbor" and fraudFlag == true', action: allow }
+      - { capability: unit.co/card.unfreeze, filter: 'program == "harbor"', action: ask-human }
+      - { capability: unit.co/account.unfreeze, filter: 'program == "harbor"', action: ask-human }
+      - { capability: unit.co/authorizationRequest.decline, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/authorizationRequest.approve, filter: 'program == "harbor" and amount <= 500', action: ask-human }
+      - { capability: unit.co/authorizationRequest.approve, filter: 'amount > 500', action: deny }
+      - { capability: unit.co/payment.createBook, filter: 'program == "harbor" and counterpartyProgram == "harbor" and amount <= 2500', action: ask-human }
+      - { capability: unit.co/payment.createBook, action: deny }
+      - { capability: unit.co/account.close, action: deny }
+      - { capability: unit.co/card.close, action: deny }
+      # Sandbox seeding is never part of this job.
+      - { capability: unit.co/applications.createIndividual, action: deny }
+      - { capability: unit.co/accounts.createDeposit, action: deny }
+      - { capability: unit.co/cards.createIndividualVirtualDebit, action: deny }
+      - { capability: unit.co/sandbox.receiveAch, action: deny }
+      - { capability: unit.co/sandbox.cardPurchase, action: deny }
+      - { capability: unit.co/sandbox.cardAuthorization, action: deny }
+      # Learnings file on the shared volume.
+      - { capability: fs.read, filter: 'path glob "/state/*"', action: allow }
+      - { capability: fs.stat, filter: 'path == "/state" or path glob "/state/*"', action: allow }
+      - { capability: fs.list, filter: 'path == "/state"', action: allow }
+      - { capability: fs.write, filter: 'path == "/state/learnings.md"', action: allow }
+  mounts:                         # UNVERIFIED against a live server
+    /state: { volume: { volume: fraud-learnings }, access: read_write }
+---
+apiVersion: agents.submilli.ai/v1
+kind: Agent
+metadata:
+  space: fraud-ops
+  name: fraud-investigator
+spec:
+  model: claude-sonnet            # UNVERIFIED: the space must grant a model with this name
+  instructions: |
+    You work Harbor's fraud queue in Unit's sandbox. You are read-only and never act: explain what the
+    live records show. Submilli decides what you may read; report what it decided and why. Before
+    working a queue read /state/learnings.md.
+  packages: ["@submilli/unit"]    # UNVERIFIED: must be installed from the published repository; scope must match its owner
+  secrets:
+    UNIT_SANDBOX_TOKEN: { secret: unit-sandbox-token }   # UNVERIFIED: use { global_secret: ... } if stored as a GlobalSecret
+  permissions:
+    default: deny
+    "@submilli/unit":
+      - { capability: http.get, filter: 'host == "api.s.unit.sh"', action: allow }
+      # Registration requires every rule the package declares. No change can post: main grants none.
+      - { capability: http.post, filter: 'host == "api.s.unit.sh"', action: allow }
+      - { capability: secrets.get, filter: 'name == "UNIT_SANDBOX_TOKEN"', action: allow }
+    main:
+      - { capability: unit.co/customers.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/customers.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/accounts.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/accounts.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/accounts.limits, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/transactions.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/transactions.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/cards.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/cards.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/authorizations.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/authorizations.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/authorizationRequests.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/authorizationRequests.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/events.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/events.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/disputes.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/disputes.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/checkDeposits.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/checkDeposits.get, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/counterparties.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/payments.list, filter: 'program == "harbor"', action: allow }
+      - { capability: unit.co/payments.get, filter: 'program == "harbor"', action: allow }
+      # Learnings file on the shared volume.
+      - { capability: fs.read, filter: 'path glob "/state/*"', action: allow }
+      - { capability: fs.stat, filter: 'path == "/state" or path glob "/state/*"', action: allow }
+      - { capability: fs.list, filter: 'path == "/state"', action: allow }
+  mounts:                         # UNVERIFIED against a live server
+    /state: { volume: { volume: fraud-learnings }, access: read_only }
+---
+# Used once to create the Harbor demo data (resources/seed-plan.md), then delete it. No program filter:
+# it also creates the second, "lantern", program's customer.
+apiVersion: agents.submilli.ai/v1
+kind: Agent
+metadata:
+  space: fraud-ops
+  name: sandbox-seeder
+spec:
+  model: claude-sonnet            # UNVERIFIED: the space must grant a model with this name
+  instructions: |
+    You create demo data in Unit's sandbox exactly as the seed plan you are given describes, using
+    made-up people only. Check what already exists before creating, report every id, then stop.
+  packages: ["@submilli/unit"]    # UNVERIFIED: must be installed from the published repository; scope must match its owner
+  secrets:
+    UNIT_SANDBOX_TOKEN: { secret: unit-sandbox-token }   # UNVERIFIED: use { global_secret: ... } if stored as a GlobalSecret
+  permissions:
+    default: deny
+    "@submilli/unit":
+      - { capability: http.get, filter: 'host == "api.s.unit.sh"', action: allow }
+      - { capability: http.post, filter: 'host == "api.s.unit.sh"', action: allow }
+      - { capability: secrets.get, filter: 'name == "UNIT_SANDBOX_TOKEN"', action: allow }
+    main:
+      - { capability: unit.co/applications.createIndividual, action: allow }
+      - { capability: unit.co/accounts.createDeposit, action: allow }
+      - { capability: unit.co/cards.createIndividualVirtualDebit, action: allow }
+      - { capability: unit.co/sandbox.receiveAch, action: allow }
+      - { capability: unit.co/sandbox.cardPurchase, action: allow }
+      - { capability: unit.co/sandbox.cardAuthorization, action: allow }
+      - { capability: unit.co/customers.list, action: allow }
+      - { capability: unit.co/customers.get, action: allow }
+      - { capability: unit.co/accounts.list, action: allow }
+      - { capability: unit.co/accounts.get, action: allow }
+      - { capability: unit.co/accounts.limits, action: allow }
+      - { capability: unit.co/cards.list, action: allow }
+      - { capability: unit.co/cards.get, action: allow }

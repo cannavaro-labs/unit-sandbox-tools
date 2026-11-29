@@ -1,0 +1,476 @@
+namespace: submilli
+provides:
+- name: unit.co/account.close
+  description: Close an account. Irreversible, and Unit closes the account's cards with it.
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    fraudFlag:
+      type: boolean
+    fraudReason:
+      type: string
+    program:
+      type: string
+    reason:
+      type: string
+    status:
+      type: string
+- name: unit.co/account.freeze
+  description: Freeze an account.
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    fraudFlag:
+      type: boolean
+    program:
+      type: string
+    reason:
+      type: string
+    status:
+      type: string
+- name: unit.co/account.unfreeze
+  description: Unfreeze a frozen account.
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    fraudFlag:
+      type: boolean
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/accounts.createDeposit
+  description: 'Sandbox seeding: open a deposit account for a customer. The account is tagged with the customer''s program.'
+  fields:
+    customerId:
+      type: string
+    fraudFlag:
+      type: boolean
+    program:
+      type: string
+- name: unit.co/accounts.get
+  description: Fetch one account.
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    fraudFlag:
+      type: boolean
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/accounts.limits
+  description: Fetch an account's limits and how much of them is used.
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/accounts.list
+  description: List the accounts of one program. Without `customerId`, Unit is asked for accounts tagged with the program; every result is also verified against its owner's program.
+  fields:
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/applications.createIndividual
+  description: 'Sandbox seeding: submit an individual application tagged with a program. Unit''s sandbox approves most applications at once, creating a customer that inherits the tag.'
+  fields:
+    program:
+      type: string
+- name: unit.co/authorizationRequest.approve
+  description: Approve a pending authorization request, in full or (where Unit allows it) in part.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    cardId:
+      type: string
+    customerId:
+      type: string
+    merchantCategory:
+      type: string
+    merchantName:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/authorizationRequest.decline
+  description: Decline a pending authorization request.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    cardId:
+      type: string
+    customerId:
+      type: string
+    merchantCategory:
+      type: string
+    merchantName:
+      type: string
+    program:
+      type: string
+    reason:
+      type: string
+    status:
+      type: string
+- name: unit.co/authorizationRequests.get
+  description: Fetch one authorization request.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    cardId:
+      type: string
+    customerId:
+      type: string
+    merchantCategory:
+      type: string
+    merchantName:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/authorizationRequests.list
+  description: List the program's authorization requests.
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/authorizations.get
+  description: Fetch one card authorization.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    cardId:
+      type: string
+    customerId:
+      type: string
+    merchantCategory:
+      type: string
+    merchantName:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/authorizations.list
+  description: List the program's card authorizations.
+  fields:
+    accountId:
+      type: string
+    cardId:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/card.close
+  description: Close a card permanently. Irreversible.
+  fields:
+    accountId:
+      type: string
+    cardId:
+      type: string
+    customerId:
+      type: string
+    fraudFlag:
+      type: boolean
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/card.freeze
+  description: Freeze a card. Reversible with `unfreezeCard`.
+  fields:
+    accountId:
+      type: string
+    cardId:
+      type: string
+    customerId:
+      type: string
+    fraudFlag:
+      type: boolean
+    program:
+      type: string
+    reason:
+      type: string
+    status:
+      type: string
+- name: unit.co/card.unfreeze
+  description: Unfreeze a frozen card.
+  fields:
+    accountId:
+      type: string
+    cardId:
+      type: string
+    customerId:
+      type: string
+    fraudFlag:
+      type: boolean
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/cards.createIndividualVirtualDebit
+  description: 'Sandbox seeding: issue a virtual debit card on an individual''s deposit account. The card is tagged with the owner''s program.'
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    fraudFlag:
+      type: boolean
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/cards.get
+  description: Fetch one card.
+  fields:
+    accountId:
+      type: string
+    cardId:
+      type: string
+    customerId:
+      type: string
+    fraudFlag:
+      type: boolean
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/cards.list
+  description: List the program's cards.
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/checkDeposits.get
+  description: Fetch one check deposit.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/checkDeposits.list
+  description: List the program's check deposits.
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/counterparties.list
+  description: List the program's external counterparties.
+  fields:
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/customers.get
+  description: Fetch one customer.
+  fields:
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/customers.list
+  description: List the customers of one program (filtered by `tags.program`).
+  fields:
+    program:
+      type: string
+- name: unit.co/disputes.get
+  description: Fetch one dispute.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/disputes.list
+  description: List the program's disputes.
+  fields:
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/events.get
+  description: Fetch one event.
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/events.list
+  description: List the program's events. Events that cannot be tied to a customer or account are left out.
+  fields:
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/payment.createBook
+  description: Move money between two Unit accounts (a book payment). `program`, `customerId`, `accountId` and `status` describe the paying account; the `counterparty*` fields describe the receiving one.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    counterpartyAccountId:
+      type: string
+    counterpartyCustomerId:
+      type: string
+    counterpartyProgram:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/payments.get
+  description: Fetch one payment.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    direction:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/payments.list
+  description: List the payments originated by the program's customers.
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/sandbox.cardAuthorization
+  description: 'Sandbox seeding: simulate a card authorization (a hold, before any transaction).'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    cardId:
+      type: string
+    customerId:
+      type: string
+    direction:
+      type: string
+    merchantName:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.cardPurchase
+  description: 'Sandbox seeding: simulate a card purchase, which posts a transaction.'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    cardId:
+      type: string
+    customerId:
+      type: string
+    direction:
+      type: string
+    merchantName:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.receiveAch
+  description: 'Sandbox seeding: simulate an incoming ACH credit and complete it, so the funds are on the account. Two requests; if the second fails the payment stays "Pending".'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    direction:
+      type: string
+    program:
+      type: string
+- name: unit.co/transactions.get
+  description: Fetch one transaction of an account.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    direction:
+      type: string
+    program:
+      type: string
+- name: unit.co/transactions.list
+  description: List the program's transactions, newest first.
+  fields:
+    accountId:
+      type: string
+    cardId:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+requires:
+- capability: http.get
+  filter: host == "api.s.unit.sh"
+- capability: http.post
+  filter: host == "api.s.unit.sh"
+- capability: secrets.get
+  filter: name == "UNIT_SANDBOX_TOKEN"

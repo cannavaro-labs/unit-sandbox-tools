@@ -1,0 +1,6 @@
+[[package]]
+name = "@submilli/unit"
+version = "0.1.0"
+description = "Unit sandbox banking: read customers, accounts, cards, transactions and authorizations; freeze, close, approve and decline under per-program policy; seed demo data. Sandbox only."
+keywords = ["unit", "banking", "sandbox", "cards", "payments", "fraud"]
+path = "packages/unit"
