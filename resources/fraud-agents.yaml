@@ -1,4 +1,4 @@
-# Example agents for @submilli/unit. NOT applied anywhere and NOT validated by a server dry run.
+# Example agents for @cannavaro-labs/unit. NOT applied anywhere and NOT validated by a server dry run.
 # "harbor" is a fictional client program (tags.program on the Unit records).
 #
 # No auth_proxy: it adds credentials only to a program's own HTTP requests, never to a package's.
@@ -19,12 +19,12 @@ spec:
     You work Harbor's fraud queue in Unit's sandbox. When asked to act, call the tool. Submilli
     decides; report what it decided and why. Before working a queue read /state/learnings.md; when a
     person approves or declines with a reason, append the pattern there.
-  packages: ["@submilli/unit"]    # UNVERIFIED: must be installed from the published repository; scope must match its owner
+  packages: ["@cannavaro-labs/unit"]    # UNVERIFIED: must be installed from the published repository; scope must match its owner
   secrets:
-    UNIT_SANDBOX_TOKEN: { secret: unit-sandbox-token }   # UNVERIFIED: use { global_secret: ... } if stored as a GlobalSecret
+    UNIT_SANDBOX_TOKEN: { global_secret: unit-sandbox-token }
   permissions:
     default: deny
-    "@submilli/unit":
+    "@cannavaro-labs/unit":
       - { capability: http.get, filter: 'host == "api.s.unit.sh"', action: allow }
       - { capability: http.post, filter: 'host == "api.s.unit.sh"', action: allow }
       - { capability: secrets.get, filter: 'name == "UNIT_SANDBOX_TOKEN"', action: allow }
@@ -90,12 +90,12 @@ spec:
     You work Harbor's fraud queue in Unit's sandbox. You are read-only and never act: explain what the
     live records show. Submilli decides what you may read; report what it decided and why. Before
     working a queue read /state/learnings.md.
-  packages: ["@submilli/unit"]    # UNVERIFIED: must be installed from the published repository; scope must match its owner
+  packages: ["@cannavaro-labs/unit"]    # UNVERIFIED: must be installed from the published repository; scope must match its owner
   secrets:
-    UNIT_SANDBOX_TOKEN: { secret: unit-sandbox-token }   # UNVERIFIED: use { global_secret: ... } if stored as a GlobalSecret
+    UNIT_SANDBOX_TOKEN: { global_secret: unit-sandbox-token }
   permissions:
     default: deny
-    "@submilli/unit":
+    "@cannavaro-labs/unit":
       - { capability: http.get, filter: 'host == "api.s.unit.sh"', action: allow }
       # Registration requires every rule the package declares. No change can post: main grants none.
       - { capability: http.post, filter: 'host == "api.s.unit.sh"', action: allow }
@@ -142,12 +142,12 @@ spec:
   instructions: |
     You create demo data in Unit's sandbox exactly as the seed plan you are given describes, using
     made-up people only. Check what already exists before creating, report every id, then stop.
-  packages: ["@submilli/unit"]    # UNVERIFIED: must be installed from the published repository; scope must match its owner
+  packages: ["@cannavaro-labs/unit"]    # UNVERIFIED: must be installed from the published repository; scope must match its owner
   secrets:
-    UNIT_SANDBOX_TOKEN: { secret: unit-sandbox-token }   # UNVERIFIED: use { global_secret: ... } if stored as a GlobalSecret
+    UNIT_SANDBOX_TOKEN: { global_secret: unit-sandbox-token }
   permissions:
     default: deny
-    "@submilli/unit":
+    "@cannavaro-labs/unit":
       - { capability: http.get, filter: 'host == "api.s.unit.sh"', action: allow }
       - { capability: http.post, filter: 'host == "api.s.unit.sh"', action: allow }
       - { capability: secrets.get, filter: 'name == "UNIT_SANDBOX_TOKEN"', action: allow }

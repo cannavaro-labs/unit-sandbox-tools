@@ -1,4 +1,4 @@
-namespace: submilli
+namespace: cannavaro-labs
 provides:
 - name: unit.co/account.close
   description: Close an account. Irreversible, and Unit closes the account's cards with it.

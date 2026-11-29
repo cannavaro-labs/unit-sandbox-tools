@@ -1,6 +1,6 @@
 # Unit (sandbox)
 
-Use `@submilli/unit` to work with banking records in Unit's **sandbox**:
+Use `@cannavaro-labs/unit` to work with banking records in Unit's **sandbox**:
 customers, accounts, cards, transactions, authorizations, payments. Calls are
 synchronous and return plain typed records. Never call Unit with raw HTTP.
 
@@ -166,7 +166,7 @@ synchronous and return plain typed records. Never call Unit with raw HTTP.
 <!-- submilli:if all="unit.co/customers.list unit.co/transactions.list" -->
 
 ```ts
-import { listCustomers, listTransactions } from "@submilli/unit";
+import { listCustomers, listTransactions } from "@cannavaro-labs/unit";
 
 function main(): string[] {
     const customer = listCustomers("harbor").items[0];
@@ -245,7 +245,7 @@ then acts. It returns the record as Unit reports it afterwards.
 Freeze the cards tagged with an open fraud case:
 
 ```ts
-import { listCards, freezeCard } from "@submilli/unit";
+import { listCards, freezeCard } from "@cannavaro-labs/unit";
 
 function main(): string[] {
     const results: string[] = [];
@@ -311,7 +311,7 @@ These create made-up demo data. Use invented people only. Pass an
 ```ts
 import {
     createDepositAccount, createIndividualVirtualDebitCard, receiveSandboxAch, simulateCardPurchase,
-} from "@submilli/unit";
+} from "@cannavaro-labs/unit";
 
 function main(): string {
     const account = createDepositAccount("12345", { idempotencyKey: "demo-account-1" });

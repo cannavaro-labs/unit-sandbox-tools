@@ -1,4 +1,4 @@
-# @submilli/unit
+# @cannavaro-labs/unit
 
 Built from Unit's public OpenAPI spec (unit-finance/openapi-unit-sdk @ b43eb48). Not Unit software. Sandbox only.
 
@@ -35,7 +35,7 @@ changes; `applications-write` for seeding. Give a read-only agent a read-only to
 Grant the package exactly this:
 
 ```yaml
-"@submilli/unit":
+"@cannavaro-labs/unit":
   - { capability: http.get,    filter: 'host == "api.s.unit.sh"', action: allow }
   - { capability: http.post,   filter: 'host == "api.s.unit.sh"', action: allow }
   - { capability: secrets.get, filter: 'name == "UNIT_SANDBOX_TOKEN"', action: allow }

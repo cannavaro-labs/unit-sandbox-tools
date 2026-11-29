@@ -1,4 +1,4 @@
-// Public types of @submilli/unit: flat records derived from the schemas in
+// Public types of @cannavaro-labs/unit: flat records derived from the schemas in
 // Unit's public OpenAPI spec. Only the fields the package returns are modelled.
 // src/lib.ts re-exports every type here.
 

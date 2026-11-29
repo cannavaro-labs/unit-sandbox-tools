@@ -1,6 +1,6 @@
 # unit
 
-`@submilli/unit`: a Submilli package for [Unit](https://www.unit.co/docs/api/)'s sandbox.
+`@cannavaro-labs/unit`: a Submilli package for [Unit](https://www.unit.co/docs/api/)'s sandbox.
 
 Built from Unit's public OpenAPI spec (unit-finance/openapi-unit-sdk @ b43eb48). Not Unit software. Sandbox only.
 

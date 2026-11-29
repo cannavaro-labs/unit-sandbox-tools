@@ -4,7 +4,7 @@ Not run yet. Every person, merchant and number below is made up. Use a Unit **sa
 
 ## Prerequisites (unverified)
 
-1. `@submilli/unit` installed where the agents run, from the published repository (the package scope must match the repository owner).
+1. `@cannavaro-labs/unit` installed where the agents run, from the published repository (the package scope must match the repository owner).
 2. Secret `unit-sandbox-token` in space `fraud-ops`; Volume `fraud-learnings`; the space grants the package, the model and the volume.
 3. A server dry run of `fraud-agents.yaml`, then apply it.
 
@@ -31,7 +31,7 @@ Applications are tagged with the program, and Unit copies application tags to th
 Re-running is safe: the idempotency keys stay the same.
 
 ```ts
-import { createIndividualApplication, IndividualApplicationInput } from "@submilli/unit";
+import { createIndividualApplication, IndividualApplicationInput } from "@cannavaro-labs/unit";
 
 function person(program: string, key: string, first: string, last: string, ssn: string, phone: string): IndividualApplicationInput {
     return {
@@ -75,7 +75,7 @@ Replace the three customer ids. Run once: the ACH simulation has no idempotency 
 funds the accounts again (check `listAccounts` first).
 
 ```ts
-import { createDepositAccount, createIndividualVirtualDebitCard, receiveSandboxAch } from "@submilli/unit";
+import { createDepositAccount, createIndividualVirtualDebitCard, receiveSandboxAch } from "@cannavaro-labs/unit";
 
 function seed(key: string, customerId: string, cents: number, fraud: boolean): string {
     const account = createDepositAccount(customerId, {
@@ -104,7 +104,7 @@ function main(): string[] {
 Replace the card ids. Run once.
 
 ```ts
-import { simulateCardAuthorization, simulateCardPurchase } from "@submilli/unit";
+import { simulateCardAuthorization, simulateCardPurchase } from "@cannavaro-labs/unit";
 
 function main(): string[] {
     const c1 = "REPLACE_C1";
