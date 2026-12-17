@@ -1,5 +1,7 @@
 # Review: sandbox seeders (PR 2)
 
+> Updated 2026-12-17: see **Follow-up 2026-12-17** at the end. Open items 1, 2, 4, 5 and 6 below, and the fraud and interchange entries under Unverified, are resolved there. The verdict and details below are the first review, kept for the record.
+
 Reviewer: Claude review session, 2026-12-17. Reviewed against the docs digest and the desk rules.
 
 ## Verdict: NOT READY
@@ -52,3 +54,47 @@ Merge it last, after PR 4, with the small clean-up below.
 - `submilli build check` and `submilli build test` (no `submilli` command here). I type-checked with `tsc` against stub `submilli:*` modules and ran `seed.test.ts` in Node with stubs. That test only checks input rules and the missing-secret stop; it never sends a request.
 - I also ran two seeders (`markCardSuspectedFraud`, `createSandboxCheckPayment` at $26,000 and $60,000) against a fake Unit: the right paths and bodies are sent and `check()` gets `program` and `amount` in dollars.
 - Nothing was run against the live sandbox.
+
+## Follow-up 2026-12-17
+
+Branch rebased onto PR 4 (`origin/claude/applications-fraud-fields-eb2mr3`, tip `d27fee5`), PR 2's target stays `main`. The owner OK'd rewriting this branch; pushed with `--force-with-lease` to `claude/unit-gap7-seeders` only. When PR 4 merges, its commits drop out on a rebase onto `main`. The end-of-file collisions in `lib.ts`, `types.ts`, `capabilities.yaml` and `docs/readme.md` were resolved by keeping both sides.
+
+### What changed
+
+Commit ids are those on the rebased branch.
+
+- `94355f9` code, tests and capabilities:
+  - **Duplicates removed.** `approveSandboxApplication`, `denySandboxApplication`, `approveSandboxDocument`, `rejectSandboxDocument`, the type `DocumentRejectInput` and the capabilities `sandbox.applicationApprove`, `.applicationDeny`, `.documentApprove`, `.documentReject` now exist once, PR 4's (applications.ts). Nothing in the seed code called the old ones; the seed order calls PR 4's `approveSandboxApplication(applicationId)` (same call, now returns an `ApplicationRecord`). PR 4's `DocumentRejectInput` uses `reasonText`. Tests of those four moved out (PR 4's `applications.test.ts` covers them).
+  - **Duplicate application pair.** `seedDuplicateApplicationPair(input, secondSsn?)` in `lib.ts` (it reuses `createIndividualApplication`; seed.ts cannot import lib.ts without a cycle). It creates two individual applications for the same person and email in the given program, with distinct ids, reads both back from Unit and runs them through PR 4's own `isDuplicateApplication` (same `tags.program`, same email in any case, or same SSN/EIN). It throws if the live records do not match. The rule is symmetric, so `isDuplicate` is true for both; the desk cancels the second. New capability `unit.co/sandbox.duplicateApplicationPair { program }`. The optional `secondSsn` exists because whether Unit's sandbox refuses a repeated SSN is UNVERIFIED; the seed order uses SSN 000000004 and 000000002 (both in the docs) so the pair does not depend on it, and both stay in a status the desk can cancel.
+  - **Card fraud call.** Path, verb and no body are confirmed by Unit's docs ("Mark Card as Suspected fraud", `POST /sandbox/cards/{cardId}/fraud`, fires Card Status Changed). The UNVERIFIED mark stays only on the resulting card status being `SuspectedFraud`: the docs say "Mark a card as suspected fraud" and show no response. The function returns the status Unit actually returns and does not assume it.
+  - **Interchange.** `setInterchange` now takes DOLLARS (package-wide unit) and converts to Unit's integer in hundredths of a cent with `interchangeHundredthsOfCent`: `0.0121` sends 121, `1.5` sends 15000. It goes through the shortest decimal text of the number, so there is no float drift (`0.07 * 10000` is `700.0000000000001`, this gives 700), and anything that is not a whole number of hundredths of a cent (`0.00005`, `0.1 + 0.2`, `1e-7`, zero, negatives, NaN) is refused with `RangeError`. The call is marked verified by the docs: `POST /sandbox/transactions/{id}/interchange-enrichment`, data type `interchangeEnrichment`, attribute `interchange` (integer), relationship `account` (depositAccount). Unit's transaction record then shows `interchange` as a dollar string (`"0.0121"` for 121). The `check()` fact `interchange` is in dollars.
+  - **Dialect risk (old open item 5).** No object spread in seed code or its tests any more: `applicationInputFor` copies fields explicitly (`copyApplicationInput`).
+- `96d68bf` docs: both readmes, `resources/seed-plan.md`, `resources/seed-orchestration.md` (new steps 5b duplicate pair and 13b the $60,000 check payment; fraud and interchange wording; idempotency note).
+- The commits that touched PR 2's earlier history were replayed by the rebase and have new ids: seeders `76f454d`, tests and docs `94cac54`, outbox `172e9e2`, capabilities in `provides` `b758201`, UNVERIFIED marks `90d2f91`, first review `afd61ac`.
+
+### Coverage against the guide
+
+| Needed | Covered by | Where in the seed order | Still UNVERIFIED |
+| --- | --- | --- | --- |
+| One application to work on (AwaitingDocuments) | `applicationInputFor("AwaitingDocuments", U3)` + `createIndividualApplication` (SSN 000000003, from the docs); documents via PR 4's `listApplicationDocuments` / `uploadApplicationDocument` | step 3 | upload of binary content (PR 4) |
+| The duplicate pair | `seedDuplicateApplicationPair` (same email twice, program `unit`) | step 5b | whether Unit's sandbox refuses a repeated SSN (avoided with `secondSsn`) |
+| A fraud-flagged card | `markCardSuspectedFraud` | step 10 | the card reading `SuspectedFraud` afterwards |
+| Check payments at $26,000 and $60,000 | `createSandboxCheckPayment(A1, { amountCents: 2600000 })` and `6000000` | steps 13, 13b | whether Unit then asks for additional verification `Required` over $25,000; the docs word the simulation as the account "receiving" the check payment |
+| Interchange on card purchases | `simulateCardPurchase` then `setInterchange(account, transaction, dollars)` | steps 11, 12 (one purchase, T3; call `setInterchange` again for more) | response shape of the enrichment call |
+
+### Issues still open
+
+1. **PR 3 (revenue) and the interchange unit.** The package-wide unit is dollars and Unit's record shows a dollar string. PR 3 reads `attributes.interchange` as cents; that read must parse the dollar string. I did not touch PR 3.
+2. **Merge order.** PR 4 first; this branch's PR 4 commits then drop out on a rebase onto `main`.
+3. **No check deposit and no outgoing wire can be created** by this package (unchanged). Step 17 and `transmitSandboxWire` need an id made some other way.
+4. **Idempotency.** The simulation calls take no idempotency key, so run the seed order once; a re-run duplicates the data (noted in `seed-orchestration.md`). An `idempotencyKey` on an application input is passed through (the pair's second application gets the key plus `-2`).
+5. **Still UNVERIFIED** (not in the docs): the card status after the fraud call; the response shapes of the fraud and interchange calls; extra verification for check payments over $25,000; the `wirePayment` relationship type; the read paths `check-payments/{id}`, `payments/{id}`, `received-payments/{id}` and `accounts/{id}/transactions/{id}`.
+6. Whether `submilli build check` accepts everything else the package uses that the base code does not (`unknown`, `as unknown as`) is not known.
+
+### What I could not run
+
+- `submilli build check` and `submilli build test`: there is no `submilli` command here.
+- I type-checked with `tsc` against stub `submilli:*` modules (clean) and ran the three test files in Node with stubs: `applications.test.ts` and `seed.test.ts` pass. In `lib.test.ts` one assertion fails in my stub run: `parseResource("{\"data\":{\"id\":5}}")` is expected to throw `TypeError`, which needs submilli's typed `JSON.parse`; plain Node does not do that. The file and `parseResource` are not touched by this branch.
+- I also ran the new seeders against a fake Unit: `markCardSuspectedFraud` sends `POST sandbox/cards/{id}/fraud` with no body; `setInterchange(…, 0.0121)` sends `interchangeEnrichment` with `interchange: 121` and an `account` relationship of type `depositAccount`, `1.5` sends 15000, and `check()` gets the interchange in dollars; `seedDuplicateApplicationPair` creates two applications with the same email, distinct ids, program `unit`, the intended SSNs, and the records pass `isDuplicateApplication` both ways.
+- `capabilities.yaml` against the `@capability` lines: 62 of 62, same names and fields, none duplicated.
+- Nothing was run against the live sandbox. `LIVE_BOARD_TOKEN` is not set in this session, so the live board was not updated.
