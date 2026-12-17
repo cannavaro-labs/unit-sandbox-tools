@@ -261,6 +261,60 @@ function main(): string[] {
 
 <!-- submilli:endif -->
 
+<!-- submilli:if any="unit.co/revenueAccounts.list unit.co/reserveAccounts.list unit.co/revenueAccounts.get unit.co/revenueTransactions.list unit.co/interchange.check unit.co/interest.total unit.co/interestTerms.get" -->
+
+## Revenue, reserve and interchange (reads)
+
+Reads only. You never say what kind an account is: the package classifies each live account
+(`revenue`, `reserve` or `customer`) from the operator's configuration, and an account that is
+not on the operator's list is always a customer. Do not try to pass a kind or a list.
+Interchange is in **dollars** as exact decimal strings (such as `"0.0121"`); transaction
+`amountCents` stays in cents.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/revenueAccounts.list" -->
+
+- `listRevenueAccounts(program)`: the program's revenue accounts.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/reserveAccounts.list" -->
+
+- `listReserveAccounts(program)`: the program's reserve accounts.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/revenueAccounts.get" -->
+
+- `getRevenueAccount(accountId)`: one account with its kind.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/revenueTransactions.list" -->
+
+- `listRevenueTransactions(accountId, table?, { since?, until?, limit?, offset? })`: transactions, newest first, with `interchange` (dollars). With a tier table, card purchases also carry `expectedInterchange` and `interchangeGap` (dollars).
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/interchange.check" -->
+
+- `checkInterchange(accountId, table, options?)`: one page of transactions plus `summary` (`actual`, `expected`, `gap` in dollars). `table` is `{ tiers: [{ name, rateBps, fixedCents, merchantTypes?, merchantCategory? }] }`; the first matching tier wins.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/interest.total" -->
+
+- `getInterestTotal({ since, until } or { sinceInterestMonth, untilInterestMonth }, plus optional accountId and customerId in the same object)`: accrued interest in `totalCents`. Send exactly one date range.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/interestTerms.get" -->
+
+- `getInterestTerms(accountId)`: the account's interest terms as Unit reports them.
+
+<!-- submilli:endif -->
+
 <!-- submilli:if any="unit.co/applications.createIndividual unit.co/accounts.createDeposit unit.co/cards.createIndividualVirtualDebit unit.co/sandbox.receiveAch unit.co/sandbox.cardPurchase unit.co/sandbox.cardAuthorization" -->
 
 ## Sandbox seeding

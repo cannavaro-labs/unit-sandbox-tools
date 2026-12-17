@@ -580,22 +580,12 @@ export interface SandboxCardInput {
 // Revenue and reserve account reads, interchange and interest checks (src/revenue.ts).
 // ---------------------------------------------------------------------------
 
-/** What an account is for. Unit's public docs give no way to read this from the API, so it comes from configuration. */
+/**
+ * What an account is for. Never an input: the package classifies each LIVE account against the
+ * operator-set list in the secret `UNIT_ORG_ACCOUNTS` (a package design choice, not a Unit
+ * feature); an id not in that list is "customer".
+ */
 export type AccountKind = "revenue" | "reserve" | "customer";
-
-/** One account the operator knows by id, and what it is. */
-export interface KnownAccount {
-    /** Unit account id. */
-    accountId: string;
-    /** "revenue", "reserve" or "customer". */
-    accountKind: AccountKind;
-}
-
-/** The operator's list of known accounts. Accounts not listed are "customer" when they have a customer, else "". */
-export interface RevenueConfig {
-    /** The known accounts. */
-    accounts: KnownAccount[];
-}
 
 /** An account read for the Revenue desk. Full account and routing numbers are never returned. */
 export interface RevenueAccount {
@@ -603,7 +593,7 @@ export interface RevenueAccount {
     id: string;
     /** Resource type, such as "depositAccount". */
     type: string;
-    /** "revenue", "reserve" or "customer" from the config; "" when unknown. */
+    /** "revenue", "reserve" or "customer": the operator list's classification of the live account id. */
     accountKind: string;
     /** The owner's program (customer tag, else the account's own tag); "" when absent or ambiguous. */
     program: string;
@@ -625,7 +615,10 @@ export interface RevenueAccount {
     tags: Record<string, string>;
 }
 
-/** One expected-interchange tier. Supplied as data (for example from a read-only volume), never hardcoded here. */
+/**
+ * One expected-interchange tier. Supplied as data (for example from a read-only volume), never hardcoded here.
+ * The tier is the formula; the interchange it yields is in dollars. Its inputs stay in basis points and cents.
+ */
 export interface InterchangeTier {
     /** Tier name, reported on each transaction it matches. */
     name: string;
@@ -653,7 +646,7 @@ export interface RevenueTransaction {
     type: string;
     /** The account. */
     accountId: string;
-    /** "revenue", "reserve" or "customer" from the config; "" when unknown. */
+    /** "revenue", "reserve" or "customer": the operator list's classification of the live account id. */
     accountKind: string;
     /** The account owner's program. */
     program: string;
@@ -671,14 +664,17 @@ export interface RevenueTransaction {
     merchantCategory: string;
     /** Merchant category code, or null. */
     merchantType: number | null;
-    /** Interchange in cents as Unit reports it on the record (UNVERIFIED field name `interchange`); null when absent. */
-    interchangeCents: number | null;
+    /**
+     * Interchange in DOLLARS as an exact decimal string, such as "0.0121", as Unit reports it on the
+     * record (the field name `interchange` is UNVERIFIED); null when absent. Never a float.
+     */
+    interchange: string | null;
     /** The matching tier's name; "" when no table was given, nothing matched, or the record is not a card purchase. */
     tier: string;
-    /** Expected interchange in cents from the table; null when there is no tier. */
-    expectedInterchangeCents: number | null;
-    /** interchangeCents minus expectedInterchangeCents; null when either is unknown. */
-    interchangeGapCents: number | null;
+    /** Expected interchange in DOLLARS (exact decimal string) from the table; null when there is no tier. */
+    expectedInterchange: string | null;
+    /** interchange minus expectedInterchange, in DOLLARS (exact decimal string); null when either is unknown. */
+    interchangeGap: string | null;
 }
 
 /** Interchange totals over a set of transactions. */
@@ -689,12 +685,12 @@ export interface InterchangeSummary {
     compared: number;
     /** Transactions left out for lacking a tier or a reported interchange. */
     skipped: number;
-    /** Sum of reported interchange over the compared transactions, in cents. */
-    actualCents: number;
-    /** Sum of expected interchange over the compared transactions, in cents. */
-    expectedCents: number;
-    /** actualCents minus expectedCents. */
-    gapCents: number;
+    /** Sum of reported interchange over the compared transactions, in DOLLARS (exact decimal string). */
+    actual: string;
+    /** Sum of expected interchange over the compared transactions, in DOLLARS (exact decimal string). */
+    expected: string;
+    /** actual minus expected, in DOLLARS (exact decimal string). */
+    gap: string;
 }
 
 /** A page of revenue transactions with the interchange totals of that page. */
@@ -731,7 +727,7 @@ export interface InterestTotal {
     customerId: string;
     /** The program of the account or customer asked about; "" for an organization-wide total. */
     program: string;
-    /** Kind of the account asked about, from the config; "" otherwise. */
+    /** The operator list's classification of the account asked about; "customer" when narrowed to a customer; "" for an organization-wide total. */
     accountKind: string;
 }
 
@@ -741,7 +737,7 @@ export interface InterestTerms {
     accountId: string;
     /** The account owner's program. */
     program: string;
-    /** "revenue", "reserve" or "customer" from the config; "" when unknown. */
+    /** "revenue", "reserve" or "customer": the operator list's classification of the live account id. */
     accountKind: string;
     /** The terms as Unit reports them under `attributes.interestTerms`; empty when none. */
     terms: Record<string, string | number | boolean | null>;

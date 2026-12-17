@@ -2,14 +2,24 @@
 // nothing here transfers money or changes a record.
 //
 // Unit's public docs describe no endpoint that lists or gets organization (revenue or
-// reserve) accounts, so this file does not call one. It reads them through the
-// documented account and transaction endpoints, and takes the kind of each account
-// ("revenue", "reserve", "customer") from a `RevenueConfig` of known account ids that
-// the operator passes in. Interest, fees and transactions use their documented endpoints.
+// reserve) accounts, and no field on a deposit account that tells them apart (a deposit
+// account has `tags`, which the program sets, and nothing else that marks its purpose). So
+// this file reads them through the documented account and transaction endpoints, and
+// classifies each LIVE account ("revenue", "reserve", "customer") against an operator-set
+// list of org account ids: the secret `UNIT_ORG_ACCOUNTS`, read at call time exactly as the
+// token is. The secret's name and its JSON shape are this package's design choice, not a
+// Unit feature. The kind is never an argument: no caller or agent input can change it.
+// An id that is not in the list is always "customer".
+//
+// Money: interchange is DOLLARS everywhere in this file, as exact decimal strings (for
+// example "0.0121"), computed in integer micro-dollars so nothing drifts. Unit's docs show a
+// transaction's interchange as a decimal string in dollars; the sandbox enrichment input is
+// an integer in hundredths of a cent (121 -> "0.0121"). Transaction amounts stay in cents.
 //
 // UNVERIFIED (nothing here has run against the live sandbox):
-//   - `attributes.interchange` on a card transaction record (cents). The field name is not in
-//     the docs we have; when Unit sends none, the record's interchange is null.
+//   - the field NAME `attributes.interchange` on a card transaction record. Its format
+//     (a decimal string in dollars) is read from Unit's cards and transaction docs; when Unit
+//     sends none, the record's interchange is null.
 //   - the shape of the interest-total response: its one numeric attribute is read as the total.
 //   - `extraFields[account]=interestTerms` and the shape of `attributes.interestTerms`.
 //
@@ -40,7 +50,6 @@ import {
     tagsOf,
 } from "./internal";
 import {
-    AccountKind,
     InterchangeReport,
     InterchangeSummary,
     InterchangeTable,
@@ -48,10 +57,8 @@ import {
     InterestPeriod,
     InterestTerms,
     InterestTotal,
-    KnownAccount,
     Page,
     RevenueAccount,
-    RevenueConfig,
     RevenueTransaction,
     RevenueTransactionOptions,
 } from "./types";
@@ -59,7 +66,11 @@ import {
 // The sandbox host, same constant as src/lib.ts. No parameter changes it.
 const BASE = "https://api.s.unit.sh/";
 
-const KINDS = ["revenue", "reserve", "customer"];
+// The operator-set secret holding the org account ids. Read at call time, never an argument.
+const ORG_ACCOUNTS_SECRET = "UNIT_ORG_ACCOUNTS";
+
+// One micro-dollar is 0.000001 dollar. Interchange math is done in whole micro-dollars.
+const MICRO = 1000000;
 
 // ---------------------------------------------------------------------------
 // Wire shapes this file reads on top of src/internal.ts.
@@ -82,8 +93,8 @@ interface RevenueAttributes {
     direction?: string | null;
     summary?: string | null;
     merchant?: MerchantWire | null;
-    /** UNVERIFIED field name: interchange in cents. */
-    interchange?: number | null;
+    /** UNVERIFIED field name. Per Unit's docs the value is a decimal string in dollars, e.g. "0.0121". */
+    interchange?: string | number | null;
     /** UNVERIFIED shape. */
     interestTerms?: Record<string, string | number | boolean | null> | null;
 }
@@ -107,39 +118,68 @@ interface RevenueListDocument {
 // ---------------------------------------------------------------------------
 
 /**
- * Validate the operator's known accounts.
- * @param config The known accounts.
- * @returns A map from account id to kind.
- * @throws RangeError for a bad id or kind, or an account listed twice, before anything is sent.
+ * Parse the operator's org account list (the secret `UNIT_ORG_ACCOUNTS`): JSON like
+ * `{"revenue":["id",...],"reserve":["id",...]}`. Unset or empty means no org accounts, so every
+ * account is "customer". A malformed list is an error, never a guess; the error does not echo the value.
+ * @param raw The secret's value, or undefined when it is not set.
+ * @returns A map from account id to "revenue" or "reserve".
+ * @throws Error when the value is not that shape, an id is invalid, or an id is in both lists.
  */
-export function kindMap(config: RevenueConfig): Map<string, string> {
+export function parseOrgAccounts(raw: string | undefined): Map<string, string> {
     const kinds = new Map<string, string>();
-    for (const known of config.accounts) {
-        const id = requireId(known.accountId, "accountId");
-        if (!KINDS.includes(known.accountKind)) {
-            throw new RangeError("accountKind must be \"revenue\", \"reserve\" or \"customer\"");
+    if (raw === undefined || raw.trim() === "") {
+        return kinds;
+    }
+    let parsed: Record<string, string[] | undefined>;
+    try {
+        parsed = JSON.parse(raw) as Record<string, string[] | undefined>;
+    } catch (e) {
+        throw new Error(`${ORG_ACCOUNTS_SECRET} is not valid JSON`);
+    }
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error(`${ORG_ACCOUNTS_SECRET} must be a JSON object with "revenue" and "reserve" lists`);
+    }
+    for (const key of Object.keys(parsed)) {
+        if (key !== "revenue" && key !== "reserve") {
+            throw new Error(`${ORG_ACCOUNTS_SECRET} may only have "revenue" and "reserve" lists`);
         }
-        if (kinds.has(id)) {
-            throw new RangeError(`account ${id} is listed twice in the config`);
+    }
+    for (const kind of ["revenue", "reserve"]) {
+        const ids = parsed[kind];
+        if (ids === undefined) {
+            continue;
         }
-        kinds.set(id, known.accountKind);
+        if (!Array.isArray(ids)) {
+            throw new Error(`${ORG_ACCOUNTS_SECRET}: "${kind}" must be a list of account ids`);
+        }
+        for (const entry of ids) {
+            if (typeof entry !== "string") {
+                throw new Error(`${ORG_ACCOUNTS_SECRET}: "${kind}" must hold account ids as strings`);
+            }
+            let id: string;
+            try {
+                id = requireId(entry, "accountId");
+            } catch (e) {
+                throw new Error(`${ORG_ACCOUNTS_SECRET}: "${kind}" holds an invalid account id`);
+            }
+            if (kinds.has(id)) {
+                throw new Error(`${ORG_ACCOUNTS_SECRET}: account ${id} is listed more than once`);
+            }
+            kinds.set(id, kind);
+        }
     }
     return kinds;
 }
 
 /**
- * The kind of an account: the config's, else "customer" when the account has a customer, else "".
- * @param kinds The validated config.
- * @param id The account id.
- * @param hasCustomer Whether the live record names a customer.
- * @returns The kind.
+ * The kind of a LIVE account: the operator list's classification for its id, else "customer".
+ * Nothing the caller sends can change it, and an id that is not listed is never revenue or reserve.
+ * @param orgAccounts The parsed operator list.
+ * @param liveId The id of the record Unit returned.
+ * @returns "revenue", "reserve" or "customer".
  */
-export function kindOf(kinds: Map<string, string>, id: string, hasCustomer: boolean): string {
-    const configured = kinds.get(id);
-    if (configured !== undefined) {
-        return configured;
-    }
-    return hasCustomer ? "customer" : "";
+export function kindOf(orgAccounts: Map<string, string>, liveId: string): string {
+    return orgAccounts.get(liveId) ?? "customer";
 }
 
 /**
@@ -192,13 +232,59 @@ export function matchTier(
 }
 
 /**
- * Expected interchange for an amount under a tier: amount * rate, rounded to the cent, plus the fixed part.
+ * Parse an interchange amount as Unit reports it: a decimal string in DOLLARS, such as "0.0121".
+ * Exact: the result is a whole number of micro-dollars (0.000001 dollar), never a float.
+ * @param value The record's interchange, or null/undefined when absent.
+ * @returns Micro-dollars, or null when absent.
+ * @throws Error when the value is not a decimal string with at most 6 decimals (it is never rounded or guessed).
+ */
+export function parseInterchange(value: string | number | null | undefined): number | null {
+    if (value === null || value === undefined) {
+        return null;
+    }
+    if (typeof value !== "string" || !/^-?[0-9]+(\.[0-9]{1,6})?$/.test(value)) {
+        throw new Error("Unit's interchange is not a decimal string in dollars with at most 6 decimals; the field is unverified");
+    }
+    const negative = value.startsWith("-");
+    const parts = (negative ? value.slice(1) : value).split(".");
+    const dollars = parseInt(parts[0], 10);
+    const fraction = parts.length === 2 ? parseInt((parts[1] + "000000").slice(0, 6), 10) : 0;
+    const micro = dollars * MICRO + fraction;
+    if (!Number.isSafeInteger(micro)) {
+        throw new Error("Unit's interchange is out of range");
+    }
+    return negative ? -micro : micro;
+}
+
+/**
+ * Format micro-dollars as a decimal string in dollars: at least 2 decimals, up to 6, no trailing
+ * zeros past the second ("1.05", "0.0121", "-0.006").
+ * @param micro A whole number of micro-dollars.
+ * @returns The dollar string.
+ */
+export function formatDollars(micro: number): string {
+    const negative = micro < 0;
+    const abs = Math.abs(micro);
+    const whole = Math.floor(abs / MICRO);
+    let fraction = (abs % MICRO).toString();
+    while (fraction.length < 6) {
+        fraction = "0" + fraction;
+    }
+    while (fraction.length > 2 && fraction.endsWith("0")) {
+        fraction = fraction.slice(0, fraction.length - 1);
+    }
+    return (negative ? "-" : "") + whole.toString() + "." + fraction;
+}
+
+/**
+ * Expected interchange for an amount under a tier, in micro-dollars: amount x rate plus the fixed part. Exact:
+ * amountCents x rateBps is already a whole number of micro-dollars, so nothing is rounded.
  * @param amountCents Transaction amount in cents.
  * @param tier The tier.
- * @returns Expected interchange in cents.
+ * @returns Expected interchange in micro-dollars (divide by 1,000,000 for dollars; `formatDollars` does it exactly).
  */
 export function expectedInterchange(amountCents: number, tier: InterchangeTier): number {
-    return Math.round((amountCents * tier.rateBps) / 10000) + tier.fixedCents;
+    return amountCents * tier.rateBps + tier.fixedCents * 10000;
 }
 
 /**
@@ -211,10 +297,10 @@ export function isCardPurchase(type: string): boolean {
 }
 
 /**
- * Map a transaction resource, adding expected interchange and the gap when a table is given.
+ * Map a transaction resource, adding expected interchange and the gap (all in dollars) when a table is given.
  * @param r The wire resource.
  * @param accountId The account asked about.
- * @param accountKind The account's kind.
+ * @param accountKind The account's kind, from the live id and the operator list.
  * @param program The account owner's program.
  * @param table The expected-tier table, if any.
  * @returns The record.
@@ -230,7 +316,7 @@ export function toRevenueTransaction(
     const amountCents = a?.amount ?? 0;
     const merchantType = a?.merchant?.type ?? null;
     const merchantCategory = a?.merchant?.category ?? "";
-    const interchangeCents = a?.interchange ?? null;
+    const actual = parseInterchange(a?.interchange);
     let tier = "";
     let expected: number | null = null;
     if (table !== undefined && isCardPurchase(r.type)) {
@@ -253,36 +339,36 @@ export function toRevenueTransaction(
         merchantName: a?.merchant?.name ?? "",
         merchantCategory,
         merchantType,
-        interchangeCents,
+        interchange: actual === null ? null : formatDollars(actual),
         tier,
-        expectedInterchangeCents: expected,
-        interchangeGapCents: expected !== null && interchangeCents !== null ? interchangeCents - expected : null,
+        expectedInterchange: expected === null ? null : formatDollars(expected),
+        interchangeGap: expected !== null && actual !== null ? formatDollars(actual - expected) : null,
     };
 }
 
 /**
- * Total interchange over transactions. Only those with both a tier and a reported interchange are compared.
+ * Total interchange over transactions, in dollars. Only those with both a tier and a reported interchange are compared.
  * @param items The transactions.
  * @returns The totals.
  */
 export function summarizeInterchange(items: RevenueTransaction[]): InterchangeSummary {
     let compared = 0;
-    let actualCents = 0;
-    let expectedCents = 0;
+    let actual = 0;
+    let expected = 0;
     for (const item of items) {
-        if (item.interchangeCents !== null && item.expectedInterchangeCents !== null) {
+        if (item.interchange !== null && item.expectedInterchange !== null) {
             compared += 1;
-            actualCents += item.interchangeCents;
-            expectedCents += item.expectedInterchangeCents;
+            actual += parseInterchange(item.interchange) ?? 0;
+            expected += parseInterchange(item.expectedInterchange) ?? 0;
         }
     }
     return {
         transactions: items.length,
         compared,
         skipped: items.length - compared,
-        actualCents,
-        expectedCents,
-        gapCents: actualCents - expectedCents,
+        actual: formatDollars(actual),
+        expected: formatDollars(expected),
+        gap: formatDollars(actual - expected),
     };
 }
 
@@ -368,59 +454,47 @@ export function parseInterestTotal(body: string): number {
 // ---------------------------------------------------------------------------
 
 /**
- * List the known accounts of a kind, read live, whose owner's program is the one asked for.
+ * List the operator's revenue accounts, each read live, whose owner's program is the one asked for.
+ * The kind is fixed by this function and checked against the operator list; nothing in the call changes it.
  * @param program The client program.
- * @param config The operator's known accounts (kinds are never read from the caller's request).
- * @param accountKind "revenue", "reserve" or "customer": which configured accounts to read.
  * @returns The accounts.
  * @capability unit.co/revenueAccounts.list { program: string, accountKind: string }
  */
-export function listRevenueAccounts(program: string, config: RevenueConfig, accountKind: AccountKind): RevenueAccount[] {
-    const wanted = requireProgram(program);
-    const kinds = kindMap(config);
-    if (!KINDS.includes(accountKind)) {
-        throw new RangeError("accountKind must be \"revenue\", \"reserve\" or \"customer\"");
-    }
-    check("unit.co/revenueAccounts.list", { program: wanted, accountKind });
-
-    const owners = new Map<string, string>();
-    const items: RevenueAccount[] = [];
-    for (const id of kinds.keys()) {
-        if (kinds.get(id) !== accountKind) {
-            continue;
-        }
-        const record = fetchAccount(id);
-        if (accountProgram(record, owners) === wanted) {
-            items.push(toRevenueAccount(record, kinds, wanted));
-        }
-    }
-    return items;
+export function listRevenueAccounts(program: string): RevenueAccount[] {
+    return listOrgAccounts(program, "revenue", "unit.co/revenueAccounts.list");
 }
 
 /**
- * Fetch one account for the Revenue desk.
+ * List the operator's reserve accounts, each read live, whose owner's program is the one asked for.
+ * @param program The client program.
+ * @returns The accounts.
+ * @capability unit.co/reserveAccounts.list { program: string, accountKind: string }
+ */
+export function listReserveAccounts(program: string): RevenueAccount[] {
+    return listOrgAccounts(program, "reserve", "unit.co/reserveAccounts.list");
+}
+
+/**
+ * Fetch one account for the Revenue desk. Its kind is the operator list's classification of the live id.
  * @param accountId Unit account id.
- * @param config The operator's known accounts.
  * @returns The account.
  * @capability unit.co/revenueAccounts.get { program: string, accountKind: string, accountId: string, customerId: string, status: string }
  */
-export function getRevenueAccount(accountId: string, config: RevenueConfig): RevenueAccount {
+export function getRevenueAccount(accountId: string): RevenueAccount {
     const id = requireId(accountId, "accountId");
-    const kinds = kindMap(config);
     const record = fetchAccount(id);
     const program = accountProgram(record, new Map<string, string>());
     const customerId = soleCustomerId(customerIdsOf(record));
-    const accountKind = kindOf(kinds, id, customerIdsOf(record).length > 0);
+    const accountKind = kindOf(orgAccounts(), record.id);
     const status = statusOf(record);
     check("unit.co/revenueAccounts.get", { program, accountKind, accountId: id, customerId, status });
-    return toRevenueAccount(record, kinds, program);
+    return toRevenueAccount(record, accountKind, program);
 }
 
 /**
  * List an account's transactions, newest first. With a table of expected tiers, each card
- * purchase carries `expectedInterchangeCents` and `interchangeGapCents`.
+ * purchase carries `expectedInterchange` and `interchangeGap` (dollars).
  * @param accountId Unit account id.
- * @param config The operator's known accounts.
  * @param table The expected-tier table (data, for example from a read-only volume), or undefined.
  * @param options Period and paging.
  * @returns One page of transactions.
@@ -428,19 +502,17 @@ export function getRevenueAccount(accountId: string, config: RevenueConfig): Rev
  */
 export function listRevenueTransactions(
     accountId: string,
-    config: RevenueConfig,
     table?: InterchangeTable,
     options?: RevenueTransactionOptions,
 ): Page<RevenueTransaction> {
     const id = requireId(accountId, "accountId");
-    const kinds = kindMap(config);
     const tiers = table === undefined ? undefined : requireTable(table);
     const page = pageRequest(options?.limit, options?.offset);
     requireWindow(options);
     const account = fetchAccount(id);
     const program = accountProgram(account, new Map<string, string>());
     const customerId = soleCustomerId(customerIdsOf(account));
-    const accountKind = kindOf(kinds, id, customerIdsOf(account).length > 0);
+    const accountKind = kindOf(orgAccounts(), account.id);
     check("unit.co/revenueTransactions.list", { program, accountKind, accountId: id, customerId });
 
     return readTransactions(id, page.limit, page.offset, options, accountKind, program, tiers);
@@ -448,9 +520,8 @@ export function listRevenueTransactions(
 
 /**
  * One page of an account's transactions with expected interchange, the gap per card purchase
- * and the page's totals.
+ * and the page's totals, all in dollars.
  * @param accountId Unit account id.
- * @param config The operator's known accounts.
  * @param table The expected-tier table.
  * @param options Period and paging.
  * @returns The page and its totals.
@@ -458,19 +529,17 @@ export function listRevenueTransactions(
  */
 export function checkInterchange(
     accountId: string,
-    config: RevenueConfig,
     table: InterchangeTable,
     options?: RevenueTransactionOptions,
 ): InterchangeReport {
     const id = requireId(accountId, "accountId");
-    const kinds = kindMap(config);
     const tiers = requireTable(table);
     const page = pageRequest(options?.limit, options?.offset);
     requireWindow(options);
     const account = fetchAccount(id);
     const program = accountProgram(account, new Map<string, string>());
     const customerId = soleCustomerId(customerIdsOf(account));
-    const accountKind = kindOf(kinds, id, customerIdsOf(account).length > 0);
+    const accountKind = kindOf(orgAccounts(), account.id);
     check("unit.co/interchange.check", { program, accountKind, accountId: id, customerId });
 
     const result = readTransactions(id, page.limit, page.offset, options, accountKind, program, tiers);
@@ -479,15 +548,15 @@ export function checkInterchange(
 
 /**
  * Total interest accrued over a period, in cents. Unit answers only to an organization or bank
- * token. With no account or customer the total is organization-wide, and its `program` is "".
+ * token. With no account or customer the total is organization-wide: its `program` and
+ * `accountKind` are "". Narrowed to a customer, `accountKind` is "customer"; narrowed to an
+ * account, it is the operator list's classification of that live account.
  * @param period The period (exactly one range) and optional account or customer.
- * @param config The operator's known accounts.
  * @returns The total.
  * @capability unit.co/interest.total { program: string, accountKind: string, accountId: string, customerId: string }
  */
-export function getInterestTotal(period: InterestPeriod, config: RevenueConfig): InterestTotal {
+export function getInterestTotal(period: InterestPeriod): InterestTotal {
     const query = interestQuery(period);
-    const kinds = kindMap(config);
     const accountId = optionalId(period.accountId, "accountId");
     const customerId = optionalId(period.customerId, "customerId");
     let program = "";
@@ -495,9 +564,10 @@ export function getInterestTotal(period: InterestPeriod, config: RevenueConfig):
     if (accountId !== "") {
         const account = fetchAccount(accountId);
         program = accountProgram(account, new Map<string, string>());
-        accountKind = kindOf(kinds, accountId, customerIdsOf(account).length > 0);
+        accountKind = kindOf(orgAccounts(), account.id);
     } else if (customerId !== "") {
         program = customerProgram(customerId);
+        accountKind = "customer";
     }
     check("unit.co/interest.total", { program, accountKind, accountId, customerId });
 
@@ -508,17 +578,15 @@ export function getInterestTotal(period: InterestPeriod, config: RevenueConfig):
 /**
  * The interest terms of a deposit account (UNVERIFIED: `extraFields[account]=interestTerms`).
  * @param accountId Unit account id.
- * @param config The operator's known accounts.
  * @returns The terms as Unit reports them.
  * @capability unit.co/interestTerms.get { program: string, accountKind: string, accountId: string, customerId: string }
  */
-export function getInterestTerms(accountId: string, config: RevenueConfig): InterestTerms {
+export function getInterestTerms(accountId: string): InterestTerms {
     const id = requireId(accountId, "accountId");
-    const kinds = kindMap(config);
     const plain = fetchAccount(id);
     const program = accountProgram(plain, new Map<string, string>());
     const customerId = soleCustomerId(customerIdsOf(plain));
-    const accountKind = kindOf(kinds, id, customerIdsOf(plain).length > 0);
+    const accountKind = kindOf(orgAccounts(), plain.id);
     check("unit.co/interestTerms.get", { program, accountKind, accountId: id, customerId });
 
     const query = new Map<string, string>();
@@ -550,12 +618,12 @@ function requireTime(value: string, name: string): void {
     }
 }
 
-function toRevenueAccount(r: Resource, kinds: Map<string, string>, program: string): RevenueAccount {
+function toRevenueAccount(r: Resource, accountKind: string, program: string): RevenueAccount {
     const a = (r as unknown as RevenueResource).attributes;
     return {
         id: r.id,
         type: r.type,
-        accountKind: kindOf(kinds, r.id, customerIdsOf(r).length > 0),
+        accountKind,
         program,
         customerId: soleCustomerId(customerIdsOf(r)),
         name: a?.name ?? "",
@@ -566,6 +634,30 @@ function toRevenueAccount(r: Resource, kinds: Map<string, string>, program: stri
         createdAt: a?.createdAt ?? "",
         tags: tagsOf(r),
     };
+}
+
+/** The operator's org account list, read at call time from the secret (never from the call's arguments). */
+function orgAccounts(): Map<string, string> {
+    return parseOrgAccounts(secrets.get(ORG_ACCOUNTS_SECRET));
+}
+
+function listOrgAccounts(program: string, accountKind: string, capability: string): RevenueAccount[] {
+    const wanted = requireProgram(program);
+    check(capability, { program: wanted, accountKind });
+
+    const kinds = orgAccounts();
+    const owners = new Map<string, string>();
+    const items: RevenueAccount[] = [];
+    for (const listed of kinds.keys()) {
+        if (kinds.get(listed) !== accountKind) {
+            continue;
+        }
+        const record = fetchAccount(listed);
+        if (accountProgram(record, owners) === wanted) {
+            items.push(toRevenueAccount(record, kindOf(kinds, record.id), wanted));
+        }
+    }
+    return items;
 }
 
 function readTransactions(

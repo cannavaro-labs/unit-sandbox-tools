@@ -501,7 +501,7 @@ provides:
     program:
       type: string
 - name: unit.co/revenueAccounts.get
-  description: Fetch one revenue, reserve or customer account. Read only.
+  description: Fetch one revenue, reserve or customer account; the kind comes from the operator list, never the call. Read only.
   fields:
     accountId:
       type: string
@@ -513,8 +513,15 @@ provides:
       type: string
     status:
       type: string
+- name: unit.co/reserveAccounts.list
+  description: List the operator's reserve accounts for a program. Read only.
+  fields:
+    accountKind:
+      type: string
+    program:
+      type: string
 - name: unit.co/revenueAccounts.list
-  description: List the configured accounts of one kind for a program. Read only.
+  description: List the operator's revenue accounts for a program. Read only.
   fields:
     accountKind:
       type: string
@@ -538,3 +545,5 @@ requires:
   filter: host == "api.s.unit.sh"
 - capability: secrets.get
   filter: name == "UNIT_SANDBOX_TOKEN"
+- capability: secrets.get
+  filter: name == "UNIT_ORG_ACCOUNTS"
