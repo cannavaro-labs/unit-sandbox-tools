@@ -398,6 +398,16 @@ export interface Application {
     program: string;
 }
 
+/** Two applications for the same person in one program, made on purpose to be duplicates. */
+export interface DuplicateApplicationPair {
+    /** The application created first. */
+    first: Application;
+    /** The application created second, with a different id and the same email. */
+    second: Application;
+    /** True when the live records of both match as duplicates (same program tag, same email). */
+    isDuplicate: boolean;
+}
+
 /** The result of a simulated incoming ACH credit. */
 export interface ReceivedPayment {
     /** Unit received payment id. */
@@ -778,10 +788,3 @@ export type CheckPaymentStep =
     | "deliver"
     | "returnToSender";
 
-/** Why a sandbox application document is rejected. Fields are not in Unit's published docs: UNVERIFIED. */
-export interface DocumentRejectInput {
-    /** Unit rejection reason code. UNVERIFIED. */
-    reasonCode?: string;
-    /** Free-text reason. UNVERIFIED. */
-    reason?: string;
-}

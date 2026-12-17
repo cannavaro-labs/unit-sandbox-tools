@@ -10,16 +10,21 @@
 // createDepositAccount, createIndividualVirtualDebitCard, receiveSandboxAch,
 // simulateCardPurchase, simulateCardAuthorization) stay in lib.ts and are reused.
 //
-// UNVERIFIED (not in the docs digest): the `POST sandbox/cards/{id}/fraud` call behind
-// `markCardSuspectedFraud` (path, verb and empty body), the `interchange-enrichment` call and its
-// unit (hundredths of a cent here; the revenue reads treat `attributes.interchange` as cents),
-// and whether a simulated check payment over $25,000 gets additional verification `Required`.
+// Verified by Unit's docs (cards simulation page): `POST sandbox/cards/{cardId}/fraud` (no body; fires
+// Card Status Changed) and `POST sandbox/transactions/{transactionId}/interchange-enrichment`
+// (data type `interchangeEnrichment`, attribute `interchange` = integer in hundredths of a cent,
+// relationship `account` = depositAccount; fires Transaction updated).
+//
+// UNVERIFIED (not in the docs): that the fraud call leaves the card in status `SuspectedFraud` (the docs
+// say "Mark a card as suspected fraud" and show no response), the response shape of both calls, and whether
+// a simulated check payment over $25,000 gets additional verification `Required`.
 //
 // SANDBOX ONLY: the base URL below is the only host this file builds URLs for.
 
 import { get, post, Response } from "submilli:http";
 import secrets from "submilli:secrets";
 import { check } from "submilli:security";
+import { AppResource, applicationProgram, isDuplicateApplication } from "./applications";
 import {
     accountIdOf,
     apiErrorMessage,
@@ -38,7 +43,6 @@ import {
 import {
     ApplicationOutcome,
     CheckPaymentStep,
-    DocumentRejectInput,
     IndividualApplicationInput,
     SandboxMoneyInput,
     SandboxReceivedAchInput,
@@ -75,95 +79,55 @@ export function applicationInputFor(
     if (ssn === undefined) {
         throw new RangeError("outcome must be Approved, AwaitingDocuments, PendingReview or Denied");
     }
-    return { ...input, ssn };
+    return copyApplicationInput(input, ssn, input.idempotencyKey);
 }
 
 /**
- * Sandbox seeding: approve an application in `PendingReview` or `AwaitingDocuments`.
- * @param applicationId Unit application id.
- * @returns The application after approval.
- * @capability unit.co/sandbox.applicationApprove { program: string, customerId: string, status: string }
+ * A copy of an application input with another SSN and idempotency key. Fields are copied one by
+ * one (no object spread), so the original is never changed.
+ * @param input The person.
+ * @param ssn The SSN of the copy.
+ * @param idempotencyKey The idempotency key of the copy, if any.
+ * @returns The copy.
  */
-export function approveSandboxApplication(applicationId: string): SeedResult {
-    const id = requireId(applicationId, "applicationId");
-    const record = fetchRecord("applications/", id);
-    const program = tagProgram(record);
-    check("unit.co/sandbox.applicationApprove", {
-        program,
-        customerId: soleCustomerId(customerIdsOf(record)),
-        status: statusOf(record),
-    });
-    requireStatusIn(record, ["PendingReview", "AwaitingDocuments"], "application");
-    return result(parseResource(write(`sandbox/applications/${id}/approve`, applicationBody("applicationApprove"))), program);
+export function copyApplicationInput(
+    input: IndividualApplicationInput,
+    ssn: string,
+    idempotencyKey: string | undefined,
+): IndividualApplicationInput {
+    return {
+        program: input.program,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        email: input.email,
+        phoneCountryCode: input.phoneCountryCode,
+        phoneNumber: input.phoneNumber,
+        street: input.street,
+        city: input.city,
+        state: input.state,
+        postalCode: input.postalCode,
+        country: input.country,
+        dateOfBirth: input.dateOfBirth,
+        ssn,
+        occupation: input.occupation,
+        idempotencyKey,
+    };
 }
 
 /**
- * Sandbox seeding: deny an application in `PendingReview` or `AwaitingDocuments`.
- * @param applicationId Unit application id.
- * @returns The application after denial.
- * @capability unit.co/sandbox.applicationDeny { program: string, customerId: string, status: string }
+ * Whether two live application records are duplicates of each other under the Applications desk's
+ * `isDuplicate` rule (`isDuplicateApplication` in applications.ts): both tagged with the program,
+ * and sharing an email (any case), SSN or EIN. Pure; sends nothing.
+ * @param first One application as Unit returned it.
+ * @param second The other.
+ * @param program The program both must be tagged with.
+ * @returns True when each is a duplicate of the other.
  */
-export function denySandboxApplication(applicationId: string): SeedResult {
-    const id = requireId(applicationId, "applicationId");
-    const record = fetchRecord("applications/", id);
-    const program = tagProgram(record);
-    check("unit.co/sandbox.applicationDeny", {
-        program,
-        customerId: soleCustomerId(customerIdsOf(record)),
-        status: statusOf(record),
-    });
-    requireStatusIn(record, ["PendingReview", "AwaitingDocuments"], "application");
-    return result(parseResource(write(`sandbox/applications/${id}/deny`, applicationBody("applicationDeny"))), program);
-}
-
-/**
- * Sandbox seeding: approve one document of an application.
- * @param applicationId Unit application id.
- * @param documentId Unit document id.
- * @returns The document after approval.
- * @capability unit.co/sandbox.documentApprove { program: string, customerId: string, status: string }
- */
-export function approveSandboxDocument(applicationId: string, documentId: string): SeedResult {
-    const application = requireId(applicationId, "applicationId");
-    const document = requireId(documentId, "documentId");
-    const record = fetchRecord("applications/", application);
-    const program = tagProgram(record);
-    check("unit.co/sandbox.documentApprove", {
-        program,
-        customerId: soleCustomerId(customerIdsOf(record)),
-        status: statusOf(record),
-    });
-    return result(parseResource(write(`sandbox/applications/${application}/documents/${document}/approve`, undefined)), program);
-}
-
-/**
- * Sandbox seeding: reject one document of an application. The request body (`documentReject`)
- * is not described in the docs this was built from: UNVERIFIED. Without a reason, no attributes are sent.
- * @param applicationId Unit application id.
- * @param documentId Unit document id.
- * @param input Optional reason fields, passed through as given. UNVERIFIED.
- * @returns The document after rejection.
- * @capability unit.co/sandbox.documentReject { program: string, customerId: string, status: string }
- */
-export function rejectSandboxDocument(
-    applicationId: string,
-    documentId: string,
-    input?: DocumentRejectInput,
-): SeedResult {
-    const application = requireId(applicationId, "applicationId");
-    const document = requireId(documentId, "documentId");
-    const reason = input?.reason === undefined ? undefined : requireText(input.reason, "reason", 500);
-    const reasonCode = input?.reasonCode === undefined ? undefined : requireText(input.reasonCode, "reasonCode", 100);
-    const record = fetchRecord("applications/", application);
-    const program = tagProgram(record);
-    check("unit.co/sandbox.documentReject", {
-        program,
-        customerId: soleCustomerId(customerIdsOf(record)),
-        status: statusOf(record),
-    });
-    const attributes = reason === undefined && reasonCode === undefined ? undefined : { reason, reasonCode };
-    const body = JSON.stringify({ data: { type: "documentReject", attributes } });
-    return result(parseResource(write(`sandbox/applications/${application}/documents/${document}/reject`, body)), program);
+export function duplicatePairMatches(first: AppResource, second: AppResource, program: string): boolean {
+    if (first.id === second.id || applicationProgram(first) !== program || applicationProgram(second) !== program) {
+        return false;
+    }
+    return isDuplicateApplication(second, [first]) && isDuplicateApplication(first, [second]);
 }
 
 // ---------------------------------------------------------------------------
@@ -171,9 +135,12 @@ export function rejectSandboxDocument(
 // ---------------------------------------------------------------------------
 
 /**
- * Sandbox seeding: mark a card as suspected fraud. Unit changes the card's status to `SuspectedFraud`.
+ * Sandbox seeding: mark a card as suspected fraud. Unit's docs ("Mark Card as Suspected fraud") give
+ * `POST /sandbox/cards/{cardId}/fraud` with no body and fire the Card Status Changed webhook. The docs
+ * show no response, so that the card then reads `SuspectedFraud` is UNVERIFIED: the result carries the
+ * status Unit actually returns, and nothing here promises it.
  * @param cardId Unit card id.
- * @returns The card after the change.
+ * @returns The card as read back after the call.
  * @capability unit.co/sandbox.markCardFraud { program: string, customerId: string, accountId: string, cardId: string, status: string, fraudFlag: boolean }
  */
 export function markCardSuspectedFraud(cardId: string): SeedResult {
@@ -188,26 +155,54 @@ export function markCardSuspectedFraud(cardId: string): SeedResult {
         status: statusOf(card),
         fraudFlag: card.attributes?.tags?.["fraudCase"] === "open",
     });
-    // The docs show no request body for this call.
     write(`sandbox/cards/${id}/fraud`, undefined);
     return result(fetchRecord("cards/", id), program);
 }
 
 /**
+ * Convert an interchange amount in dollars to Unit's unit, hundredths of a cent (dollars x 10,000),
+ * exactly. The conversion goes through the shortest decimal text of the number (`0.0121`, not a
+ * float product), so there is no floating-point drift, and anything that is not a whole number of
+ * hundredths of a cent is refused instead of rounded.
+ * @param dollarsValue Interchange in dollars, such as 0.0121 (121) or 1.5 (15000).
+ * @returns A positive safe integer.
+ * @throws RangeError when the value is not positive, has more than four decimals, or is too large.
+ */
+export function interchangeHundredthsOfCent(dollarsValue: number): number {
+    const text = typeof dollarsValue === "number" && Number.isFinite(dollarsValue) ? String(dollarsValue) : "";
+    const match = /^(\d+)(?:\.(\d{1,4}))?$/.exec(text);
+    if (match === null) {
+        throw new RangeError(
+            "interchange must be a positive amount in dollars with at most 4 decimals (a whole number of hundredths of a cent)",
+        );
+    }
+    const whole = Number(match[1]);
+    const fraction = Number((match[2] ?? "").padEnd(4, "0"));
+    const hundredths = whole * 10000 + fraction;
+    if (!Number.isSafeInteger(hundredths) || hundredths <= 0) {
+        throw new RangeError("interchange must be a positive amount in dollars that fits a whole number of hundredths of a cent");
+    }
+    return hundredths;
+}
+
+/**
  * Sandbox seeding: set the interchange of a card transaction (PurchaseTransaction, AtmTransaction
- * or CardTransaction). The sandbox returns the updated transaction.
+ * or CardTransaction) with Unit's interchange enrichment simulation. Takes DOLLARS, like every other
+ * amount-in-dollars in this package, and converts exactly to Unit's unit: the request carries an
+ * integer in hundredths of a cent (`0.0121` sends 121). Unit's transaction record then shows
+ * `interchange` as a dollar string (`"0.0121"`). Endpoint, data type `interchangeEnrichment`, attribute
+ * and `account` relationship are in Unit's docs; the response shape is UNVERIFIED.
  * @param accountId Unit deposit account id the transaction is on.
  * @param transactionId Unit transaction id.
- * @param interchange Interchange in hundredths of a cent, a positive whole number (Unit's unit).
+ * @param interchange Interchange in dollars, positive, a whole number of hundredths of a cent (at most 4 decimals).
  * @returns The transaction after enrichment.
+ * @throws RangeError for an amount that is not a whole number of hundredths of a cent.
  * @capability unit.co/sandbox.setInterchange { program: string, customerId: string, accountId: string, amount: number, interchange: number }
  */
 export function setInterchange(accountId: string, transactionId: string, interchange: number): SeedResult {
     const account = requireId(accountId, "accountId");
     const id = requireId(transactionId, "transactionId");
-    if (!Number.isSafeInteger(interchange) || interchange <= 0) {
-        throw new RangeError("interchange must be a positive whole number of hundredths of a cent");
-    }
+    const hundredths = interchangeHundredthsOfCent(interchange);
     const record = parseResource(read(`accounts/${account}/transactions/${id}`));
     if (record.id !== id || accountIdOf(record) !== account) {
         throw new Error("transaction does not belong to this account");
@@ -218,17 +213,16 @@ export function setInterchange(accountId: string, transactionId: string, interch
         customerId: soleCustomerId(customerIdsOf(record)),
         accountId: account,
         amount: dollars(requireAmount(record)),
-        // Dollars, like `amount`: hundredths of a cent / 10,000.
-        interchange: interchange / 10000,
+        // Dollars, like `amount`.
+        interchange: hundredths / 10000,
     });
     const body = JSON.stringify({
         data: {
             type: "interchangeEnrichment",
-            attributes: { interchange },
+            attributes: { interchange: hundredths },
             relationships: { account: { data: { type: "depositAccount", id: account } } },
         },
     });
-    // The data `type` of this request is not shown in the docs this was built from: UNVERIFIED.
     return result(parseResource(write(`sandbox/transactions/${id}/interchange-enrichment`, body)), program);
 }
 

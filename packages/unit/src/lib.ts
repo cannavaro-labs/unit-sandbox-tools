@@ -11,6 +11,8 @@
 import { get, post, Response } from "submilli:http";
 import secrets from "submilli:secrets";
 import { check } from "submilli:security";
+import { parseApplication } from "./applications";
+import { copyApplicationInput, duplicatePairMatches } from "./seed";
 import {
     accountActionType,
     accountFraudFlag,
@@ -74,6 +76,7 @@ import {
     CustomerListOptions,
     DepositAccountOptions,
     Dispute,
+    DuplicateApplicationPair,
     IndividualApplicationInput,
     Page,
     PageOptions,
@@ -113,6 +116,7 @@ export {
     DebitCreditTotals,
     DepositAccountOptions,
     Dispute,
+    DuplicateApplicationPair,
     IndividualApplicationInput,
     Page,
     PageOptions,
@@ -997,6 +1001,55 @@ export function createIndividualApplication(input: IndividualApplicationInput): 
 }
 
 /**
+ * Sandbox seeding: two individual applications for the same person in the same program, so the
+ * Applications desk's `isDuplicate` is true for them. Both carry the same email, which is what Unit's
+ * live records are compared by (see `isDuplicateApplication` in applications.ts: same program tag and
+ * same email, SSN or EIN). The second is created after the first, with a different application id. After
+ * creating them, both are read back from Unit and run through that same `isDuplicateApplication` rule.
+ * `isDuplicate` is true for BOTH (the rule is symmetric); the desk cancels the second.
+ * Each creation is also checked as `unit.co/applications.createIndividual`.
+ * Whether Unit's sandbox refuses a second application with the same SSN is UNVERIFIED: pass `secondSsn`
+ * (for example a different reserved SSN) to avoid depending on it. Use `applicationInputFor` for `input`
+ * to land in a status the desk can cancel (`PendingReview` or `AwaitingDocuments`).
+ * @param input A made-up person; see `IndividualApplicationInput`.
+ * @param secondSsn Optional different SSN for the second application, nine digits.
+ * @returns Both applications, and whether the live records make them duplicates.
+ * @throws Error when Unit returns the same id twice or the live records do not agree they are duplicates.
+ * @capability unit.co/sandbox.duplicateApplicationPair { program: string }
+ */
+export function seedDuplicateApplicationPair(
+    input: IndividualApplicationInput,
+    secondSsn?: string,
+): DuplicateApplicationPair {
+    const program = requireProgram(input.program);
+    if (input.email.trim() === "") {
+        throw new RangeError("email is required: duplicates are found by email");
+    }
+    if (secondSsn !== undefined && !/^\d{9}$/.test(secondSsn)) {
+        throw new RangeError("secondSsn must be nine digits");
+    }
+    check("unit.co/sandbox.duplicateApplicationPair", { program });
+    const first = createIndividualApplication(input);
+    const second = createIndividualApplication(
+        copyApplicationInput(
+            input,
+            secondSsn ?? input.ssn,
+            input.idempotencyKey === undefined ? undefined : input.idempotencyKey + "-2",
+        ),
+    );
+    if (first.id === second.id) {
+        throw new Error("Unit returned the same application twice; the pair is not distinct");
+    }
+    const firstLive = parseApplication(read("applications/" + requireId(first.id, "application id"))).data;
+    const secondLive = parseApplication(read("applications/" + requireId(second.id, "application id"))).data;
+    const isDuplicate = duplicatePairMatches(firstLive, secondLive, program);
+    if (!isDuplicate) {
+        throw new Error("the live records of the two applications do not match as duplicates (program tag or email)");
+    }
+    return { first, second, isDuplicate };
+}
+
+/**
  * Sandbox seeding: open a deposit account for a customer. The account is tagged with the
  * customer's program.
  * @param customerId Unit customer id.
@@ -1440,17 +1493,13 @@ export {
 export {
     advanceSandboxCheckPayment,
     applicationInputFor,
-    approveSandboxApplication,
     approveSandboxCheckDeposit,
-    approveSandboxDocument,
     clearSandboxCheckDeposit,
     completeSandboxReceivedAch,
     createSandboxCheckPayment,
     createSandboxReceivedAch,
-    denySandboxApplication,
     markCardSuspectedFraud,
     receiveSandboxWire,
-    rejectSandboxDocument,
     returnSandboxCheckDeposit,
     setInterchange,
     transmitSandboxCheckDeposit,
@@ -1459,7 +1508,6 @@ export {
 export {
     ApplicationOutcome,
     CheckPaymentStep,
-    DocumentRejectInput,
     SandboxMoneyInput,
     SandboxReceivedAchInput,
     SeedResult,

@@ -633,42 +633,6 @@ provides:
       type: string
     status:
       type: string
-- name: unit.co/sandbox.applicationApprove
-  description: 'Sandbox seeding: approve an application in `PendingReview` or `AwaitingDocuments`.'
-  fields:
-    customerId:
-      type: string
-    program:
-      type: string
-    status:
-      type: string
-- name: unit.co/sandbox.applicationDeny
-  description: 'Sandbox seeding: deny an application in `PendingReview` or `AwaitingDocuments`.'
-  fields:
-    customerId:
-      type: string
-    program:
-      type: string
-    status:
-      type: string
-- name: unit.co/sandbox.documentApprove
-  description: 'Sandbox seeding: approve one document of an application.'
-  fields:
-    customerId:
-      type: string
-    program:
-      type: string
-    status:
-      type: string
-- name: unit.co/sandbox.documentReject
-  description: 'Sandbox seeding: reject one document of an application.'
-  fields:
-    customerId:
-      type: string
-    program:
-      type: string
-    status:
-      type: string
 - name: unit.co/sandbox.markCardFraud
   description: 'Sandbox seeding: mark a card as suspected fraud.'
   fields:
@@ -820,6 +784,11 @@ provides:
     program:
       type: string
     status:
+      type: string
+- name: unit.co/sandbox.duplicateApplicationPair
+  description: 'Sandbox seeding: create two individual applications for the same person and email, to seed a duplicate.'
+  fields:
+    program:
       type: string
 requires:
 - capability: http.get
