@@ -418,15 +418,21 @@ function main(): string {
 
 <!-- submilli:endif -->
 
+<!-- submilli:if capability="unit.co/sandbox.duplicateApplicationPair" -->
+
+- `seedDuplicateApplicationPair(input, secondSsn?)`: Creates two individual applications for the same person and email in one program, so the Applications desk's `isDuplicate` is true. It reads both back and checks them with the desk's own rule (same program tag and same email, SSN or EIN). Needs `unit.co/applications.createIndividual` as well.
+
+<!-- submilli:endif -->
+
 <!-- submilli:if capability="unit.co/sandbox.markCardFraud" -->
 
-- `markCardSuspectedFraud`: Mark a card as suspected fraud.
+- `markCardSuspectedFraud(cardId)`: Marks a card as suspected fraud (Unit's `POST /sandbox/cards/{cardId}/fraud`, no body). That the card then reads `SuspectedFraud` is UNVERIFIED: the docs show no response.
 
 <!-- submilli:endif -->
 
 <!-- submilli:if capability="unit.co/sandbox.setInterchange" -->
 
-- `setInterchange`: Set the interchange of a card transaction (PurchaseTransaction, AtmTransaction or CardTransaction).
+- `setInterchange(accountId, transactionId, interchange)`: Sets the interchange of a card transaction (PurchaseTransaction, AtmTransaction or CardTransaction). `interchange` is in DOLLARS (like every amount in the package), a whole number of hundredths of a cent (at most 4 decimals): `0.0121` is sent as 121. Unit's transaction then shows `interchange` as the dollar string `"0.0121"`.
 
 <!-- submilli:endif -->
 

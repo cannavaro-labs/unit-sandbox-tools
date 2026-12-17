@@ -161,7 +161,7 @@ by the sandbox seeders in `packages/unit/src/seed.ts`. The order, amounts and ex
 
 | Desk | Seeders used |
 | --- | --- |
-| Applications | `applicationInputFor` + `createIndividualApplication`, `approveSandboxApplication`, `denySandboxApplication`, `approveSandboxDocument`, `rejectSandboxDocument` |
+| Applications | `applicationInputFor` + `createIndividualApplication`, `seedDuplicateApplicationPair` (two applications, same email, for "cancel a duplicate"); approve, deny and document approve/reject come from the Applications desk (`approveSandboxApplication`, `denySandboxApplication`, `approveSandboxDocument`, `rejectSandboxDocument` in applications.ts) |
 | Fraud | `createIndividualVirtualDebitCard`, `simulateCardPurchase`, `simulateCardAuthorization`, `markCardSuspectedFraud` |
 | Payments and check review | `createSandboxCheckPayment`, `advanceSandboxCheckPayment`, `receiveSandboxWire`, `transmitSandboxWire`, `createSandboxReceivedAch`, `completeSandboxReceivedAch`, check deposit approve, transmit, clear, return |
 | Support | `createDepositAccount`, `receiveSandboxAch` (reads work today) |
