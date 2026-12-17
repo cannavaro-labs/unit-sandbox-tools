@@ -9,6 +9,7 @@ import {
     ApplicationFullName,
     ApplicationPerson,
     ApplicationPhone,
+    ApplicationRecord,
     BusinessApplicationInput,
     approveSandboxApplication,
     approveSandboxDocument,
@@ -22,6 +23,11 @@ import {
 } from "@cannavaro-labs/unit";
 import {
     applicationGetQuery,
+    applyPossibleDuplicates,
+    findLikelyDuplicates,
+    normalizeEmail,
+    normalizeName,
+    normalizePhone,
     applicationProgram,
     applicationsQuery,
     applicationStatus,
@@ -78,6 +84,28 @@ const LIST = `{"data":[
   {"type":"individualApplication","id":"701","attributes":{"status":"AwaitingDocuments","email":"dana@example.test","tags":{"program":"harbor"}}},
   {"type":"individualApplication","id":"704","attributes":{"status":"Approved","email":"DANA@example.test","tags":{"program":"harbor"}}},
   {"type":"individualApplication","id":"705","attributes":{"status":"Approved","email":"dana@example.test","tags":{"program":"lantern"}}}]}`;
+
+const INDIVIDUAL_FULL = `{"data":{"type":"individualApplication","id":"720","attributes":{
+  "status":"Approved","email":"Riley.Stone@Example.test","ssn":"000000004","dateOfBirth":"1990-02-03",
+  "fullName":{"first":"Riley","last":"Stone"},"phone":{"countryCode":"1","number":"5555550123"},
+  "tags":{"program":"harbor"}}}}`;
+
+const BUSINESS_FULL = `{"data":{"type":"businessApplication","id":"721","attributes":{
+  "status":"PendingReview","name":"Acme Test LLC","ein":"123456789","phone":{"countryCode":"1","number":"5555550100"},
+  "contact":{"fullName":{"first":"Olive","last":"Owner"},"email":"Ops@Acme.test","phone":{"countryCode":"1","number":"5555550111"}},
+  "tags":{"program":"harbor"}}}}`;
+
+const BUSINESS_CONTACT_PHONE = `{"data":{"type":"businessApplication","id":"722","attributes":{
+  "name":"  Contact Phone Co ","contact":{"fullName":{"first":"Pat"},"email":null,"phone":{"countryCode":null,"number":"5550101"}},
+  "tags":{"program":"harbor"}}}}`;
+
+/** The Riley Stone pair that seedDuplicateApplicationPair makes (same name, birth date and email; different SSNs), plus others. */
+const RILEY_LIST = `{"data":[
+  {"type":"individualApplication","id":"801","attributes":{"email":"riley.stone@example.com","ssn":"000000004","dateOfBirth":"1990-02-03","fullName":{"first":"Riley","last":"Stone"},"phone":{"countryCode":"1","number":"5555550101"},"tags":{"program":"harbor"}}},
+  {"type":"individualApplication","id":"802","attributes":{"email":"riley.stone@example.com","ssn":"000000005","dateOfBirth":"1990-02-03","fullName":{"first":"Riley","last":"Stone"},"phone":{"countryCode":"1","number":"5555550101"},"tags":{"program":"harbor"}}},
+  {"type":"individualApplication","id":"803","attributes":{"email":"other.riley@example.org","dateOfBirth":"1975-07-07","fullName":{"first":"Riley","last":"Stone"},"phone":{"countryCode":"1","number":"5555559999"},"tags":{"program":"harbor"}}},
+  {"type":"individualApplication","id":"804","attributes":{"email":"riley.stone@example.com","dateOfBirth":"1990-02-03","fullName":{"first":"Riley","last":"Stone"},"tags":{"program":"lantern"}}},
+  {"type":"individualApplication","id":"805","attributes":{"email":" RILEY.STONE@example.com ","fullName":{"first":"R.","last":"S."},"tags":{"program":"harbor"}}}]}`;
 
 const CARDS = `{"data":[
   {"type":"individualVirtualDebitCard","id":"301","attributes":{"status":"Active"}},
@@ -218,6 +246,82 @@ function main(): void {
     assert(anySuspectedFraudCard([parseList(CARDS)[0]]) === false, "only an active card");
     assert(accountFreezeReason(parseResource(FROZEN_ACCOUNT)) === "Fraud", "real Unit freezeReason");
     assert(accountFreezeReason(parseResource(OPEN_ACCOUNT)) === "", "empty when not frozen");
+    label("the record carries the applicant's name, email, phone and birth date, never the SSN or EIN");
+    const full = toApplicationRecord(parseApplication(INDIVIDUAL_FULL).data, undefined);
+    assert(full.applicantName === "Riley Stone", "individual name");
+    assert(full.contactName === "", "no contact name on an individual");
+    assert(full.email === "Riley.Stone@Example.test", "email as returned, not lower-cased");
+    assert(full.phone === "+1 5555550123", "phone with country code");
+    assert(full.dateOfBirth === "1990-02-03", "date of birth as returned");
+    assert(full.possibleDuplicateOf.length === 0, "no duplicates until a result set is compared");
+    assert(JSON.stringify(full).includes("000000004") === false, "no SSN in the individual record");
+    const biz = toApplicationRecord(parseApplication(BUSINESS_FULL).data, undefined);
+    assert(biz.applicantName === "Acme Test LLC", "business name");
+    assert(biz.contactName === "Olive Owner", "contact name");
+    assert(biz.email === "Ops@Acme.test", "contact email");
+    assert(biz.phone === "+1 5555550100", "the business's own phone first");
+    assert(biz.dateOfBirth === "", "no birth date on a business");
+    assert(JSON.stringify(biz).includes("123456789") === false, "no EIN in the business record");
+    const bizContactPhone = toApplicationRecord(parseApplication(BUSINESS_CONTACT_PHONE).data, undefined);
+    assert(bizContactPhone.applicantName === "Contact Phone Co", "business name trimmed");
+    assert(bizContactPhone.contactName === "Pat", "one-part contact name");
+    assert(bizContactPhone.email === "", "null email reads as empty");
+    assert(bizContactPhone.phone === "5550101", "the contact's phone when the business has none; no country code");
+
+    label("fields Unit does not return read as empty strings");
+    const bare2 = toApplicationRecord(parseApplication(`{"data":{"type":"individualApplication","id":"730","attributes":{}}}`).data, undefined);
+    assert(bare2.applicantName === "" && bare2.contactName === "" && bare2.email === "" && bare2.phone === "" && bare2.dateOfBirth === "", "all empty");
+    const nulls = toApplicationRecord(parseApplication(`{"data":{"type":"businessApplication","id":"731","attributes":{"name":null,"phone":null,"contact":null,"fullName":null,"dateOfBirth":null}}}`).data, undefined);
+    assert(nulls.applicantName === "" && nulls.contactName === "" && nulls.email === "" && nulls.phone === "", "nulls read as empty");
+    const noNumber = toApplicationRecord(parseApplication(`{"data":{"type":"individualApplication","id":"732","attributes":{"phone":{"countryCode":"1"},"fullName":{"last":"Solo"}}}}`).data, undefined);
+    assert(noNumber.phone === "" && noNumber.applicantName === "Solo", "country code without a number is no phone; last name only");
+    assert(toApplicationRecord(parseApplication(SOLE).data, undefined).email === "solo@example.test", "email of the existing mock");
+
+    label("normalizing for the duplicate check");
+    assert(normalizeEmail("  Riley@Example.TEST ") === "riley@example.test", "email trimmed and lower-cased");
+    assert(normalizeName("  Riley   STONE\t") === "riley stone", "name collapsed");
+    assert(normalizePhone("+1 (555) 555-0123") === "15555550123", "phone digits only");
+    assert(normalizeName("") === "" && normalizePhone("") === "", "empty stays empty");
+
+    label("findLikelyDuplicates: the Riley Stone pair, nothing else");
+    const riley: ApplicationRecord[] = [];
+    for (const r of parseApplications(RILEY_LIST)) {
+        riley.push(toApplicationRecord(r, undefined));
+    }
+    const pairs = findLikelyDuplicates(riley);
+    assert(pairs.length === 3, "801-802, 801-805 and 802-805 (805 shares the email only)");
+    assert(pairs[0].firstId === "801" && pairs[0].secondId === "802" && pairs[0].program === "harbor", "Riley Stone pair first, in record order");
+    assert(pairs[0].reasons.length === 3, "email, name and date of birth, name and phone");
+    assert(pairs[0].reasons[0] === "same email" && pairs[0].reasons[1] === "same name and date of birth" && pairs[0].reasons[2] === "same name and phone", "reasons in order");
+    assert(pairs[1].firstId === "801" && pairs[1].secondId === "805" && pairs[1].reasons.length === 1 && pairs[1].reasons[0] === "same email", "email match is case and space insensitive");
+    assert(pairs[2].firstId === "802" && pairs[2].secondId === "805", "pairs follow record order");
+    assert(findLikelyDuplicates([riley[0], riley[2]]).length === 0, "same name, different email, birth date and phone: not a duplicate");
+    assert(findLikelyDuplicates([riley[0], riley[3]]).length === 0, "different programs are never paired");
+    assert(findLikelyDuplicates([riley[0]]).length === 0 && findLikelyDuplicates([]).length === 0, "nothing to compare");
+    assert(findLikelyDuplicates([riley[0], riley[0]]).length === 0, "a record is never paired with itself");
+    const nameOnly = [toApplicationRecord(parseApplication(`{"data":{"type":"individualApplication","id":"810","attributes":{"fullName":{"first":"Sam","last":"Lee"},"tags":{"program":"harbor"}}}}`).data, undefined),
+        toApplicationRecord(parseApplication(`{"data":{"type":"individualApplication","id":"811","attributes":{"fullName":{"first":" sam","last":"LEE "},"tags":{"program":"harbor"}}}}`).data, undefined)];
+    assert(findLikelyDuplicates(nameOnly).length === 0, "name alone is not enough");
+    const withPhone = [toApplicationRecord(parseApplication(`{"data":{"type":"individualApplication","id":"812","attributes":{"fullName":{"first":"Sam","last":"Lee"},"phone":{"countryCode":"1","number":"555 0100"},"tags":{"program":"harbor"}}}}`).data, undefined),
+        toApplicationRecord(parseApplication(`{"data":{"type":"individualApplication","id":"813","attributes":{"fullName":{"first":"sam","last":"lee"},"phone":{"countryCode":"1","number":"5550100"},"tags":{"program":"harbor"}}}}`).data, undefined)];
+    const phonePairs = findLikelyDuplicates(withPhone);
+    assert(phonePairs.length === 1 && phonePairs[0].reasons.length === 1 && phonePairs[0].reasons[0] === "same name and phone", "same name and phone");
+    const noProgram = [toApplicationRecord(parseApplication(`{"data":{"type":"individualApplication","id":"814","attributes":{"email":"x@y.test"}}}`).data, undefined),
+        toApplicationRecord(parseApplication(`{"data":{"type":"individualApplication","id":"815","attributes":{"email":"x@y.test"}}}`).data, undefined)];
+    assert(findLikelyDuplicates(noProgram).length === 0, "records with no program are not paired");
+    const emptyEmails = [toApplicationRecord(parseApplication(`{"data":{"type":"individualApplication","id":"816","attributes":{"tags":{"program":"harbor"}}}}`).data, undefined),
+        toApplicationRecord(parseApplication(`{"data":{"type":"individualApplication","id":"817","attributes":{"tags":{"program":"harbor"}}}}`).data, undefined)];
+    assert(findLikelyDuplicates(emptyEmails).length === 0, "empty values never match");
+    const bizPair = [biz, toApplicationRecord(parseApplication(`{"data":{"type":"businessApplication","id":"723","attributes":{"name":"ACME  test llc","phone":{"countryCode":"1","number":"555-555-0100"},"tags":{"program":"harbor"}}}}`).data, undefined)];
+    assert(findLikelyDuplicates(bizPair).length === 1 && bizPair[0].possibleDuplicateOf.length === 0, "business name and phone");
+
+    label("a list page gets possibleDuplicateOf from its own records only");
+    const page = applyPossibleDuplicates(riley);
+    assert(page[0].possibleDuplicateOf.join(",") === "802,805", "801 matches 802 and 805, in record order");
+    assert(page[1].possibleDuplicateOf.join(",") === "801,805", "802 points back at 801 and on to 805");
+    assert(page[2].possibleDuplicateOf.length === 0 && page[3].possibleDuplicateOf.length === 0, "the other Riley and the other program have none");
+    assert(page[4].possibleDuplicateOf.join(",") === "801,802", "805 points back at 801 and 802");
+    assert(JSON.stringify(page).includes("000000005") === false, "still no SSN on any record");
 }
 
 function businessInput(): BusinessApplicationInput {
