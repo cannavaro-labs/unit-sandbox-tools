@@ -203,6 +203,30 @@ Grant these only to a one-time seeding agent.
 | `unit.co/sandbox.documentApprove` | `approveSandboxDocument` | `program`, `applicationId`, `documentId`, `status`, `applicationType`, `documentType`, `documentRequested` |
 | `unit.co/sandbox.documentReject` | `rejectSandboxDocument` | same as documentApprove |
 
+### Sandbox seeders for the Unit desks
+
+Grant these only to a one-time seeding agent. Each reads `program` from the live owner, so a rule
+can allow seeding for program `unit` only (`program == "unit"`). Not run against the live sandbox.
+
+| Capability | Function | Fields a rule can test |
+| --- | --- | --- |
+| `unit.co/sandbox.duplicateApplicationPair` | `seedDuplicateApplicationPair` | `program` |
+| `unit.co/sandbox.markCardFraud` | `markCardSuspectedFraud` | `program`, `customerId`, `accountId`, `cardId`, `status`, `fraudFlag` |
+| `unit.co/sandbox.setInterchange` | `setInterchange` | `program`, `customerId`, `accountId`, `amount`, `interchange` |
+| `unit.co/sandbox.checkDepositApprove` | `approveSandboxCheckDeposit` | `program`, `customerId`, `accountId`, `status`, `amount` |
+| `unit.co/sandbox.checkDepositTransmit` | `transmitSandboxCheckDeposit` | `program`, `customerId`, `accountId`, `status`, `amount` |
+| `unit.co/sandbox.checkDepositClear` | `clearSandboxCheckDeposit` | `program`, `customerId`, `accountId`, `status`, `amount` |
+| `unit.co/sandbox.checkDepositReturn` | `returnSandboxCheckDeposit` | `program`, `customerId`, `accountId`, `status`, `amount` |
+| `unit.co/sandbox.checkPaymentCreate` | `createSandboxCheckPayment` | `program`, `customerId`, `accountId`, `amount` |
+| `unit.co/sandbox.checkPaymentAdvance` | `advanceSandboxCheckPayment` | `program`, `customerId`, `accountId`, `status`, `amount` |
+| `unit.co/sandbox.wireReceive` | `receiveSandboxWire` | `program`, `customerId`, `accountId`, `amount` |
+| `unit.co/sandbox.wireTransmit` | `transmitSandboxWire` | `program`, `customerId`, `accountId`, `status`, `amount` |
+| `unit.co/sandbox.receivedAchCreate` | `createSandboxReceivedAch` | `program`, `customerId`, `accountId`, `amount` |
+| `unit.co/sandbox.receivedAchComplete` | `completeSandboxReceivedAch` | `program`, `customerId`, `accountId`, `status`, `amount` |
+
+`amount` and `interchange` are in dollars. `seedDuplicateApplicationPair` also needs `unit.co/applications.createIndividual`.
+The card fraud and interchange calls are in Unit's docs; that the card then reads `SuspectedFraud` is UNVERIFIED.
+
 ## Install
 
 The scope of a package installed from GitHub must match the repository owner. Publish

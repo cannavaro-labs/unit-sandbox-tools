@@ -152,3 +152,19 @@ Further checks worth one prompt each:
   authorization is enabled for the sandbox organization, with an endpoint configured. The package has no
   operation that simulates one; Unit documents `POST /sandbox/authorization-requests/purchase`.
 - Disputes, check deposits and counterparties are not seeded, so those lists are expected to be empty.
+
+## Desks and the `unit` program
+
+The five desks (Applications, Fraud, Payments and check review, Support, Revenue) are seeded under program tag `unit`
+by the sandbox seeders in `packages/unit/src/seed.ts`. The order, amounts and expected results are in
+[seed-orchestration.md](seed-orchestration.md). The `harbor` and `lantern` data above is unchanged.
+
+| Desk | Seeders used |
+| --- | --- |
+| Applications | `applicationInputFor` + `createIndividualApplication`, `seedDuplicateApplicationPair` (two applications, same email, for "cancel a duplicate"); approve, deny and document approve/reject come from the Applications desk (`approveSandboxApplication`, `denySandboxApplication`, `approveSandboxDocument`, `rejectSandboxDocument` in applications.ts) |
+| Fraud | `createIndividualVirtualDebitCard`, `simulateCardPurchase`, `simulateCardAuthorization`, `markCardSuspectedFraud` |
+| Payments and check review | `createSandboxCheckPayment`, `advanceSandboxCheckPayment`, `receiveSandboxWire`, `transmitSandboxWire`, `createSandboxReceivedAch`, `completeSandboxReceivedAch`, check deposit approve, transmit, clear, return |
+| Support | `createDepositAccount`, `receiveSandboxAch` (reads work today) |
+| Revenue | `simulateCardPurchase` then `setInterchange` |
+
+Not run against the live sandbox.
