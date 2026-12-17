@@ -69,7 +69,7 @@ MSG CF-2 | from: compile-fix | to: Solution engineer | urgent: no | re: type ali
 
 ## Round 2
 
-**Final head SHA: (see the last line of this section)**. Code fixes: `1c1953e`. Branch `claude/unit-submilli-compile-fix-lgk5ty`, PR 5, not merged.
+**Final head SHA: `68109d4b4bccedd3f58c04d03369fe028a5d5aeb`** (the commit before this one-line SHA edit; a commit cannot contain its own SHA, so the branch tip is one commit later and changes only this line and two sentences of wording). Code fixes: `1c1953e`. Branch `claude/unit-submilli-compile-fix-lgk5ty`, PR 5, not merged.
 
 The Submilli console compiler ran on `06da601` and reported 4 errors. All four are fixed; a TypeScript-compiler-API scan of the whole package (below) found no other instance of the three patterns. No `submilli` CLI exists in this container (checked `which submilli`), so the real compiler was not run.
 
@@ -86,7 +86,7 @@ The Submilli console compiler ran on `06da601` and reported 4 errors. All four a
 
 Behaviour is identical. Items 1 and 2: the old truthiness test on a JSON value is false exactly for `undefined`, `null`, `false`, `0`, `""` (and `NaN`, which JSON cannot carry); the new test lists the same five, so the output is `""` for those and `JSON.stringify(value)` otherwise. I did not use the "simpler" `=== undefined || === null` form: it would turn a returned `false`, `0` or `""` into `"false"`, `"0"` or `"\"\""` instead of `""`. Items 3 to 4c are type-only and erase.
 
-`lib.ts` is unchanged: it re-exports only the seven public revenue functions (`checkInterchange` and the rest, `lib.ts:1463-1471`), never revenue.ts's helper or wire types (the helpers are "exported for the tests; not re-exported by lib.ts"), so the three newly exported interfaces follow that pattern and stay in `revenue.ts`.
+`lib.ts` is unchanged: it re-exports only the seven public revenue functions (`checkInterchange` and the rest, `lib.ts:~1462-1471`), never revenue.ts's helper or wire types (the helpers are "exported for the tests; not re-exported by lib.ts"), so the three newly exported interfaces follow that pattern and stay in `revenue.ts`.
 
 ### Extra instances found and checked
 
@@ -97,7 +97,7 @@ None beyond the four. Specifically:
 - `applications.ts:306` `tags: a?.tags ?? {}` is an object literal fallback with no index expression; no change.
 - `seed.ts:79` `OUTCOME_SSN[outcome]`: `OUTCOME_SSN` is `Record<string, string>`; no change.
 - No other `unknown` appears in `src/` or `tests/` besides the two fields in `applications.ts:109-110` (items 1 and 2).
-- The `unit` interface members that are private but used only inside private functions (`AppResource`'s siblings, `InterestTotalResource`, `InterestTotalDocument`, `RevenueDocument`, `RevenueListDocument`, `Facts`) are not reachable from any exported signature, so they stay private (the scan confirms it).
+- The other private types in the package (`InterestTotalResource`, `InterestTotalDocument`, `RevenueDocument`, `RevenueListDocument` in `revenue.ts`; `Facts` in `applications.ts`) are not reachable from any exported signature, so they stay private (the scan's part (c) confirms it).
 
 ### The scan (`docs/compile-fix/tools/scan.js`, TypeScript compiler API)
 
