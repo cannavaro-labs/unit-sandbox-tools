@@ -11,14 +11,17 @@
 // Unit feature. The kind is never an argument: no caller or agent input can change it.
 // An id that is not in the list is always "customer".
 //
-// Money: interchange is DOLLARS everywhere in this file, as exact decimal strings (for
-// example "0.0121"), computed in integer micro-dollars so nothing drifts. Unit's docs show a
-// transaction's interchange as a decimal string in dollars; the sandbox enrichment input is
-// an integer in hundredths of a cent (121 -> "0.0121"). Transaction amounts stay in cents.
+// Money: this tool RETURNS interchange in DOLLARS, as exact decimal strings (for example
+// "0.0121"), computed in integer micro-dollars so nothing drifts. What Unit SENDS is CENTS:
+// Unit returns money in cents everywhere, and a transaction record's `interchange` is a
+// string of cents with decimals (docs example "2.43"). The sandbox enrichment input is an
+// integer in hundredths of a cent, so 43000 comes back as "430" (cents, i.e. $4.30), and
+// 121 comes back as "1.21" (cents, i.e. $0.0121). parseInterchange reads cents; the output
+// is converted to dollars, like amountCents -> dollars. Transaction amounts stay in cents.
 //
 // UNVERIFIED (nothing here has run against the live sandbox):
 //   - the field NAME `attributes.interchange` on a card transaction record. Its format
-//     (a decimal string in dollars) is read from Unit's cards and transaction docs; when Unit
+//     (a decimal string in cents) is read from Unit's cards and transaction docs; when Unit
 //     sends none, the record's interchange is null.
 //   - the shape of the interest-total response: its one numeric attribute is read as the total.
 //   - `extraFields[account]=interestTerms` and the shape of `attributes.interestTerms`.
@@ -94,7 +97,7 @@ export interface RevenueAttributes {
     direction?: string | null;
     summary?: string | null;
     merchant?: MerchantWire | null;
-    /** UNVERIFIED field name. Per Unit's docs the value is a decimal string in dollars, e.g. "0.0121". */
+    /** UNVERIFIED field name. Per Unit's docs the value is a decimal string in CENTS with decimals, e.g. "2.43" ("430" is $4.30). */
     interchange?: string | number | null;
     /** UNVERIFIED shape. */
     interestTerms?: Record<string, string | number | boolean | null> | null;
@@ -242,24 +245,58 @@ export function matchTier(
 }
 
 /**
- * Parse an interchange amount as Unit reports it: a decimal string in DOLLARS, such as "0.0121".
- * Exact: the result is a whole number of micro-dollars (0.000001 dollar), never a float.
- * @param value The record's interchange, or null/undefined when absent.
- * @returns Micro-dollars, or null when absent.
- * @throws Error when the value is not a decimal string with at most 6 decimals (it is never rounded or guessed).
+ * Parse a decimal string of dollars (this package's own output format, such as "0.0121") into micro-dollars.
+ * Exact: never a float.
+ * @param value The dollar string.
+ * @returns Micro-dollars.
+ * @throws Error when the value is not a decimal string with at most 6 decimals.
  */
-export function parseInterchange(value: string | number | null | undefined): number | null {
-    if (value === null || value === undefined) {
-        return null;
-    }
-    if (typeof value !== "string" || !/^-?[0-9]+(\.[0-9]{1,6})?$/.test(value)) {
-        throw new Error("Unit's interchange is not a decimal string in dollars with at most 6 decimals; the field is unverified");
+export function parseDollars(value: string): number {
+    if (!/^-?[0-9]+(\.[0-9]{1,6})?$/.test(value)) {
+        throw new Error("not a decimal string in dollars with at most 6 decimals");
     }
     const negative = value.startsWith("-");
     const parts = (negative ? value.slice(1) : value).split(".");
     const dollars = parseInt(parts[0], 10);
     const fraction = parts.length === 2 ? parseInt((parts[1] + "000000").slice(0, 6), 10) : 0;
     const micro = dollars * MICRO + fraction;
+    if (!Number.isSafeInteger(micro)) {
+        throw new Error("not in range");
+    }
+    return negative ? -micro : micro;
+}
+
+/**
+ * Parse an interchange amount as Unit reports it on a record: CENTS, as a decimal string (or a number),
+ * such as "430" ($4.30) or "1.21" ($0.0121). Unit's enrichment input is whole hundredths of a cent, so
+ * up to 4 decimals are expected; up to 6 are accepted when digits past the 4th are zero (so nothing is
+ * ever rounded). Exact: the result is a whole number of micro-dollars (0.000001 dollar; 1 cent is 10,000),
+ * never a float.
+ * @param value The record's interchange in cents, or null/undefined when absent.
+ * @returns Micro-dollars, or null when absent.
+ * @throws Error when the value is not a decimal in cents with at most 6 decimals, or would need rounding.
+ */
+export function parseInterchange(value: string | number | null | undefined): number | null {
+    if (value === null || value === undefined) {
+        return null;
+    }
+    let text = "";
+    if (typeof value === "string") {
+        text = value;
+    } else if (typeof value === "number" && Number.isFinite(value)) {
+        text = String(value);
+    }
+    if (!/^-?[0-9]+(\.[0-9]{1,6})?$/.test(text)) {
+        throw new Error("Unit's interchange is not a decimal in cents with at most 6 decimals; the field is unverified");
+    }
+    const negative = text.startsWith("-");
+    const parts = (negative ? text.slice(1) : text).split(".");
+    const cents = parseInt(parts[0], 10);
+    const padded = parts.length === 2 ? parts[1] + "000000" : "000000";
+    if (parseInt(padded.slice(4, 6), 10) !== 0) {
+        throw new Error("Unit's interchange has more precision than hundredths of a cent; it is not rounded");
+    }
+    const micro = cents * 10000 + parseInt(padded.slice(0, 4), 10);
     if (!Number.isSafeInteger(micro)) {
         throw new Error("Unit's interchange is out of range");
     }
@@ -368,8 +405,8 @@ export function summarizeInterchange(items: RevenueTransaction[]): InterchangeSu
     for (const item of items) {
         if (item.interchange !== null && item.expectedInterchange !== null) {
             compared += 1;
-            actual += parseInterchange(item.interchange) ?? 0;
-            expected += parseInterchange(item.expectedInterchange) ?? 0;
+            actual += parseDollars(item.interchange);
+            expected += parseDollars(item.expectedInterchange);
         }
     }
     return {

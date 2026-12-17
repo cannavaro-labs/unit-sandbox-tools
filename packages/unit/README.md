@@ -140,13 +140,16 @@ An organization-wide interest total (no account, no customer) has `program` and
 `accountKind` `""`, so a rule on `program == "unit"` denies it; only totals narrowed to an
 account or customer can be allowed. Narrowed to a customer, `accountKind` is `"customer"`.
 
-**Interchange is in dollars.** Unit's docs show a card transaction's interchange as a decimal
-string in dollars (for example `"0.0121"`); the sandbox enrichment input is an integer in
-hundredths of a cent (`121` becomes `"0.0121"`). The package reads the record's value as
-dollars, and `interchange`, `expectedInterchange`, `interchangeGap` and the report totals
-(`actual`, `expected`, `gap`) are exact decimal strings in dollars. The math is done in whole
-micro-dollars, so there is no floating-point drift and nothing is rounded: a value with more
-than 6 decimals, or not a decimal string, throws instead of being guessed. Transaction
+**Interchange: Unit sends cents, this tool returns dollars.** Unit returns money in cents
+everywhere, and a card transaction's `interchange` is a decimal string of cents (Unit's docs
+example: `"2.43"`). The sandbox enrichment input is an integer in hundredths of a cent, so
+`setInterchange` with `4.30` dollars (43000) shows on the record as `"430"` (cents). The package
+reads the record's value as cents, and `interchange`, `expectedInterchange`, `interchangeGap` and
+the report totals (`actual`, `expected`, `gap`) are exact decimal strings in dollars, like
+`amountCents` to dollars. The math is done in whole micro-dollars, so there is no floating-point
+drift and nothing is rounded: a value with digits finer than hundredths of a cent, more than 6
+decimals, or not a decimal, throws instead of being guessed (a number such as `430` is accepted
+like the string). Transaction
 `amountCents` stays in cents. Expected interchange comes from a tier table you pass as data
 (`rateBps` in basis points, `fixedCents` in cents), never hardcoded. **UNVERIFIED:** the
 field name `interchange` on the transaction record; nothing here has run against the live

@@ -675,8 +675,9 @@ export interface RevenueTransaction {
     /** Merchant category code, or null. */
     merchantType: number | null;
     /**
-     * Interchange in DOLLARS as an exact decimal string, such as "0.0121", as Unit reports it on the
-     * record (the field name `interchange` is UNVERIFIED); null when absent. Never a float.
+     * Interchange in DOLLARS as an exact decimal string, such as "0.0121", converted from what Unit
+     * reports on the record: CENTS with decimals ("1.21", "430" is $4.30; the field name `interchange`
+     * is UNVERIFIED); null when absent. Never a float.
      */
     interchange: string | null;
     /** The matching tier's name; "" when no table was given, nothing matched, or the record is not a card purchase. */

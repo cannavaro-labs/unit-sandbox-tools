@@ -191,7 +191,7 @@ export function interchangeHundredthsOfCent(dollarsValue: number): number {
  * or CardTransaction) with Unit's interchange enrichment simulation. Takes DOLLARS, like every other
  * amount-in-dollars in this package, and converts exactly to Unit's unit: the request carries an
  * integer in hundredths of a cent (`0.0121` sends 121). Unit's transaction record then shows
- * `interchange` as a dollar string (`"0.0121"`). Endpoint, data type `interchangeEnrichment`, attribute
+ * `interchange` in CENTS with decimals, as Unit does for all money (`"1.21"` is $0.0121; $4.30 reads `"430"`). Endpoint, data type `interchangeEnrichment`, attribute
  * and `account` relationship are in Unit's docs; the response shape is UNVERIFIED.
  * @param accountId Unit deposit account id the transaction is on.
  * @param transactionId Unit transaction id.
