@@ -575,3 +575,149 @@ export interface SandboxCardInput {
     /** Merchant location, such as "Austin, TX". */
     merchantLocation?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Applications desk (src/applications.ts).
+// ---------------------------------------------------------------------------
+
+/** An application as read from Unit. Identity numbers (SSN, EIN) are never returned. */
+export interface ApplicationRecord {
+    /** Unit application id. */
+    id: string;
+    /** Resource type: "individualApplication" or "businessApplication". */
+    type: string;
+    /** "individual", "soleProprietor" or "business". */
+    applicationType: string;
+    /** The application's `tags.program`, or "". */
+    program: string;
+    /** Such as "Approved", "PendingReview", "AwaitingDocuments", "Denied" or "Canceled". */
+    status: string;
+    /** The customer created on approval; "" until there is one. */
+    customerId: string;
+    /** ISO timestamp. */
+    createdAt: string;
+    /** Unit's message for the status, or "". */
+    message: string;
+    /** Unit's `evaluationFlags` as JSON text, or "" when not returned. Shape UNVERIFIED. Server-side use only. */
+    evaluationFlags: string;
+    /** Unit's `decisionReasonCodes` as JSON text, or "" when not returned. Shape UNVERIFIED. */
+    decisionReasonCodes: string;
+    /** The application's documents; empty on a list. */
+    documents: ApplicationDocumentRecord[];
+    /** The application's tags. */
+    tags: Record<string, string>;
+}
+
+/** An application document and its status. */
+export interface ApplicationDocumentRecord {
+    /** Unit document id. */
+    id: string;
+    /** The application it belongs to. */
+    applicationId: string;
+    /** Such as "IdDocument"; "" when Unit does not say. */
+    documentType: string;
+    /** Document status, such as "Required", "Approved" or "Invalid". */
+    status: string;
+    /** Unit's reason code for a rejected document, such as "ExpiredId", or "". */
+    reasonCode: string;
+    /** Unit's reason text, or "". */
+    reason: string;
+}
+
+/** Narrowing of an applications list. */
+export interface ApplicationListOptions extends PageOptions {
+    /** Only applications with this status, such as "AwaitingDocuments". */
+    status?: string;
+}
+
+/** A file to upload for an application document. */
+export interface ApplicationDocumentUpload {
+    /** The file content (UNVERIFIED how binary survives a string). At most 20 MB. */
+    content: string;
+    /** "image/png", "image/jpeg" or "application/pdf". */
+    contentType: string;
+}
+
+/** A downloaded application document. */
+export interface ApplicationDocumentDownload {
+    applicationId: string;
+    documentId: string;
+    /** The file as the runtime returned it. */
+    body: string;
+}
+
+/** Fields of a beneficial owner to change; give at least one. */
+export interface BeneficialOwnerUpdateInput {
+    /** Unit Occupation value. */
+    occupation?: string;
+    /** Unit AnnualIncome value. */
+    annualIncome?: string;
+    /** Unit SourceOfIncome value. */
+    sourceOfIncome?: string;
+    /** Ownership, a whole number from 25 to 100. */
+    percentage?: number;
+}
+
+/** A US address. */
+export interface ApplicationAddress {
+    street: string;
+    city: string;
+    state: string;
+    postalCode: string;
+    country: string;
+}
+
+/** A phone number. */
+export interface ApplicationPhone {
+    countryCode: string;
+    number: string;
+}
+
+/** A person on a business application (UNVERIFIED shape beyond the field names Unit's docs list). */
+export interface ApplicationPerson {
+    fullName: { first: string; last: string };
+    ssn: string;
+    dateOfBirth: string;
+    address: ApplicationAddress;
+    phone: ApplicationPhone;
+    email: string;
+}
+
+/** A sandbox business application. Use made-up data only. */
+export interface BusinessApplicationInput {
+    /** Program to tag the application and its customer with, such as "harbor". */
+    program: string;
+    /** Business name. */
+    name: string;
+    /** "Doing business as". */
+    dba?: string;
+    address: ApplicationAddress;
+    phone: ApplicationPhone;
+    /** Two capital letters. */
+    stateOfIncorporation: string;
+    /** 9 digits. */
+    ein: string;
+    /** "LLC", "Partnership", "PubliclyTradedCorporation", "PrivatelyHeldCorporation" or "NotForProfitOrganization". */
+    entityType: string;
+    website: string;
+    /** Primary contact (UNVERIFIED shape). */
+    contact: { fullName: { first: string; last: string }; email: string; phone: ApplicationPhone };
+    /** Officer (UNVERIFIED shape). */
+    officer: ApplicationPerson & { title?: string };
+    /** At least one owner of 25% or more (UNVERIFIED shape). */
+    beneficialOwners: ApplicationPerson[];
+    /** 4-digit year. */
+    yearOfIncorporation: string;
+    /** Unit BusinessVertical value. */
+    businessVertical: string;
+    /** Unit idempotency key; pass the same one when retrying. */
+    idempotencyKey?: string;
+}
+
+/** Why a sandbox document is rejected (UNVERIFIED attribute names). */
+export interface DocumentRejectInput {
+    /** Unit rejection reason. */
+    reason?: string;
+    /** Free text, at most 255 characters. */
+    reasonText?: string;
+}

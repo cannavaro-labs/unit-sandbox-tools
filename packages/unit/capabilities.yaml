@@ -11,12 +11,16 @@ provides:
       type: boolean
     fraudReason:
       type: string
+    freezeReason:
+      type: string
     program:
       type: string
     reason:
       type: string
     status:
       type: string
+    suspectedFraudCard:
+      type: boolean
 - name: unit.co/account.freeze
   description: Freeze an account.
   fields:
@@ -26,12 +30,16 @@ provides:
       type: string
     fraudFlag:
       type: boolean
+    freezeReason:
+      type: string
     program:
       type: string
     reason:
       type: string
     status:
       type: string
+    suspectedFraudCard:
+      type: boolean
 - name: unit.co/account.unfreeze
   description: Unfreeze a frozen account.
   fields:
@@ -467,10 +475,172 @@ provides:
       type: string
     program:
       type: string
+- name: unit.co/application.cancel
+  description: 'Cancel an application that is PendingReview or AwaitingDocuments.'
+  fields:
+    applicationId:
+      type: string
+    applicationType:
+      type: string
+    documentRequested:
+      type: boolean
+    isDuplicate:
+      type: boolean
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/application.updateBeneficialOwner
+  description: 'Update a business application''s beneficial owner (occupation, annual income, source of income, percentage 25 to 100). Exists so that a rule can deny it; Unit marks this update deprecated for applications in a final state.'
+  fields:
+    applicationId:
+      type: string
+    applicationType:
+      type: string
+    beneficialOwnerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/applicationDocument.download
+  description: 'Download a document file (UNVERIFIED: a binary body is returned as the runtime''s string body).'
+  fields:
+    applicationId:
+      type: string
+    applicationType:
+      type: string
+    documentId:
+      type: string
+    documentRequested:
+      type: boolean
+    documentType:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/applicationDocument.upload
+  description: 'Upload a document file for a requested document (PUT, raw body with a Content-Type of image/png, image/jpeg or application/pdf; at most 20 MB). UNVERIFIED: binary content is sent as the string given.'
+  fields:
+    applicationId:
+      type: string
+    applicationType:
+      type: string
+    documentId:
+      type: string
+    documentRequested:
+      type: boolean
+    documentType:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/applicationDocuments.list
+  description: 'List an application''s documents and their status. The documents Unit is requesting are those with status "Required" while the application is AwaitingDocuments.'
+  fields:
+    applicationId:
+      type: string
+    applicationType:
+      type: string
+    documentRequested:
+      type: boolean
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/applications.createBusiness
+  description: 'Sandbox seeding: submit a business application tagged with a program. Unit''s sandbox approves most applications at once, creating a customer that inherits the tag.'
+  fields:
+    program:
+      type: string
+- name: unit.co/applications.get
+  description: 'Fetch one application with its documents, evaluation flags and decision reason codes (`extraFields[application]=evaluationFlags,decisionReasonCodes`). `isDuplicate` is true when another application of the same program has the same email, SSN or EIN (see `isDuplicateApplication`).'
+  fields:
+    applicationId:
+      type: string
+    applicationType:
+      type: string
+    documentRequested:
+      type: boolean
+    isDuplicate:
+      type: boolean
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/applications.list
+  description: 'List the applications of one program (filtered by `tags.program`), newest first.'
+  fields:
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.applicationApprove
+  description: 'Sandbox seeding: approve an application that is PendingReview or AwaitingDocuments.'
+  fields:
+    applicationId:
+      type: string
+    applicationType:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.applicationDeny
+  description: 'Sandbox seeding: deny an application that is PendingReview or AwaitingDocuments.'
+  fields:
+    applicationId:
+      type: string
+    applicationType:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.documentApprove
+  description: 'Sandbox seeding: approve an application document.'
+  fields:
+    applicationId:
+      type: string
+    applicationType:
+      type: string
+    documentId:
+      type: string
+    documentRequested:
+      type: boolean
+    documentType:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.documentReject
+  description: 'Sandbox seeding: reject an application document.'
+  fields:
+    applicationId:
+      type: string
+    applicationType:
+      type: string
+    documentId:
+      type: string
+    documentRequested:
+      type: boolean
+    documentType:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
 requires:
 - capability: http.get
   filter: host == "api.s.unit.sh"
 - capability: http.post
+  filter: host == "api.s.unit.sh"
+- capability: http.put
+  filter: host == "api.s.unit.sh"
+- capability: http.patch
   filter: host == "api.s.unit.sh"
 - capability: secrets.get
   filter: name == "UNIT_SANDBOX_TOKEN"
