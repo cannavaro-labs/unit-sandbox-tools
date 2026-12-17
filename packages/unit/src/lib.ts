@@ -1407,6 +1407,28 @@ function ownerProgram(record: Resource, cache: Map<string, string>): string {
     return accountProgram(fetchAccount(requireId(accountId, "account id")), cache);
 }
 
+export {
+    checkInterchange,
+    getInterestTerms,
+    getInterestTotal,
+    getRevenueAccount,
+    listReserveAccounts,
+    listRevenueAccounts,
+    listRevenueTransactions,
+} from "./revenue";
+export {
+    AccountKind,
+    InterchangeReport,
+    InterchangeSummary,
+    InterchangeTable,
+    InterchangeTier,
+    InterestPeriod,
+    InterestTerms,
+    InterestTotal,
+    RevenueAccount,
+    RevenueTransaction,
+    RevenueTransactionOptions,
+} from "./types";
 // Applications desk: operations live in src/applications.ts.
 export {
     approveSandboxApplication,

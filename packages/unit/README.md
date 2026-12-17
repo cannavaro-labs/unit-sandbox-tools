@@ -21,6 +21,10 @@ The package reads the secret `UNIT_SANDBOX_TOKEN`, a Unit sandbox API token (cre
 it in the Unit sandbox dashboard), and sends it as a bearer token. The calling program
 cannot read it: `secrets.get` is refused to programs, and no function returns it.
 
+For the revenue and reserve reads the package also reads a second secret,
+`UNIT_ORG_ACCOUNTS` (see [Revenue, reserve and interchange reads](#revenue-reserve-and-interchange-reads)).
+It is optional: without it no account is ever treated as revenue or reserve.
+
 Do not use an `auth_proxy` rule for it: the proxy adds credentials only to a program's
 own HTTP requests, never to a package's.
 
@@ -41,9 +45,10 @@ Grant the package exactly this:
   - { capability: http.put,    filter: 'host == "api.s.unit.sh"', action: allow }
   - { capability: http.patch,  filter: 'host == "api.s.unit.sh"', action: allow }
   - { capability: secrets.get, filter: 'name == "UNIT_SANDBOX_TOKEN"', action: allow }
+  - { capability: secrets.get, filter: 'name == "UNIT_ORG_ACCOUNTS"', action: allow }
 ```
 
-All five are required, for a read-only agent too: `submilli blueprint lint` rejects a
+All six are required, for a read-only agent too: `submilli blueprint lint` rejects a
 list that lacks one. Then grant `main` the operations, with `default: deny`; a
 read-only agent gets only reads. The first matching rule decides.
 
@@ -93,6 +98,59 @@ can leave the program.
 | `unit.co/counterparties.list` | `listCounterparties` | `program`, `customerId` |
 | `unit.co/payments.list` | `listPayments` | `program`, `customerId`, `accountId` |
 | `unit.co/payments.get` | `getPayment` | `program`, `customerId`, `accountId`, `status`, `amount`, `direction` |
+| `unit.co/revenueAccounts.list` | `listRevenueAccounts` | `program`, `accountKind` (always `revenue`) |
+| `unit.co/reserveAccounts.list` | `listReserveAccounts` | `program`, `accountKind` (always `reserve`) |
+| `unit.co/revenueAccounts.get` | `getRevenueAccount` | `program`, `accountKind`, `accountId`, `customerId`, `status` |
+| `unit.co/revenueTransactions.list` | `listRevenueTransactions` | `program`, `accountKind`, `accountId`, `customerId` |
+| `unit.co/interchange.check` | `checkInterchange` | `program`, `accountKind`, `accountId`, `customerId` |
+| `unit.co/interest.total` | `getInterestTotal` | `program`, `accountKind`, `accountId`, `customerId` |
+| `unit.co/interestTerms.get` | `getInterestTerms` | `program`, `accountKind`, `accountId`, `customerId` |
+
+### Revenue, reserve and interchange reads
+
+Reads only: none of these functions moves money or changes a record.
+
+**`accountKind` is never an argument.** It is `"revenue"`, `"reserve"` or `"customer"`, and
+the package decides it, not the caller or the agent:
+
+1. The account is read live (`GET /accounts/{id}`).
+2. Its kind is the operator's classification of that live account id. The operator sets
+   the list of org account ids in the **secret `UNIT_ORG_ACCOUNTS`**, in the space
+   config, JSON like `{"revenue":["1001","1002"],"reserve":["2001"]}`. The package reads it
+   at call time through `submilli:secrets`, the same way it reads `UNIT_SANDBOX_TOKEN`.
+   Programs cannot read or write secrets, so nothing an agent sends can change it.
+3. An id that is not in the list is `"customer"`, never revenue or reserve. If the secret
+   is unset, every account is `"customer"`. A malformed secret (not that JSON shape, a bad
+   id, an id in both lists) makes the call throw before any policy check and before anything is
+   returned (the list reads throw before any request; the single-account reads have fetched the
+   live account by then).
+
+Why a list and not something from Unit: Unit's docs show no endpoint that lists or
+gets organization (revenue and reserve) accounts, and a deposit account has no field that
+marks its purpose; its only free-form field is `tags`, which the program sets. So the
+package cannot tell them apart from the live record alone. **The secret's name and shape
+are a design choice of this package, not a Unit feature.** Treat the list as operator
+configuration, like the token: it is not a call argument, so it cannot be spoofed by one.
+Keep it correct: an id listed here is trusted to be a revenue or reserve account.
+
+`listRevenueAccounts(program)` and `listReserveAccounts(program)` fix the kind by function
+(the policy sees `accountKind` `"revenue"` or `"reserve"` for the call), read each listed
+account of that kind live, and return only those whose owner's `program` is the one asked for.
+An organization-wide interest total (no account, no customer) has `program` and
+`accountKind` `""`, so a rule on `program == "unit"` denies it; only totals narrowed to an
+account or customer can be allowed. Narrowed to a customer, `accountKind` is `"customer"`.
+
+**Interchange is in dollars.** Unit's docs show a card transaction's interchange as a decimal
+string in dollars (for example `"0.0121"`); the sandbox enrichment input is an integer in
+hundredths of a cent (`121` becomes `"0.0121"`). The package reads the record's value as
+dollars, and `interchange`, `expectedInterchange`, `interchangeGap` and the report totals
+(`actual`, `expected`, `gap`) are exact decimal strings in dollars. The math is done in whole
+micro-dollars, so there is no floating-point drift and nothing is rounded: a value with more
+than 6 decimals, or not a decimal string, throws instead of being guessed. Transaction
+`amountCents` stays in cents. Expected interchange comes from a tier table you pass as data
+(`rateBps` in basis points, `fixedCents` in cents), never hardcoded. **UNVERIFIED:** the
+field name `interchange` on the transaction record; nothing here has run against the live
+sandbox.
 
 ### Changes
 
@@ -173,6 +231,11 @@ submilli build publish-local
   conditional write, so the record can change in between.
 
 ## Verification status
+
+Revenue and interchange reads: tested offline with mocked responses and a fake Unit and
+fake policy; unverified against the live sandbox are the `interchange` field name, the
+interest-total response shape, `extraFields[account]=interestTerms` and its response, and
+the `UNIT_ORG_ACCOUNTS` list (a package design choice).
 
 Offline tests with mocked responses only. Request and response shapes come from the
 spec and Unit's docs and have **not** been run against the live sandbox. The sandbox

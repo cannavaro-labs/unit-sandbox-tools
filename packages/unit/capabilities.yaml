@@ -475,6 +475,77 @@ provides:
       type: string
     program:
       type: string
+- name: unit.co/interchange.check
+  description: Read an account's transactions with expected interchange and the gap per card purchase. Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/interest.total
+  description: Total interest accrued over a period (organization token). Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/interestTerms.get
+  description: Read a deposit account's interest terms. Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/revenueAccounts.get
+  description: Fetch one revenue, reserve or customer account; the kind comes from the operator list, never the call. Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/reserveAccounts.list
+  description: List the operator's reserve accounts for a program. Read only.
+  fields:
+    accountKind:
+      type: string
+    program:
+      type: string
+- name: unit.co/revenueAccounts.list
+  description: List the operator's revenue accounts for a program. Read only.
+  fields:
+    accountKind:
+      type: string
+    program:
+      type: string
+- name: unit.co/revenueTransactions.list
+  description: List an account's transactions, newest first, with interchange. Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
 - name: unit.co/application.cancel
   description: 'Cancel an application that is PendingReview or AwaitingDocuments.'
   fields:
@@ -858,9 +929,11 @@ requires:
   filter: host == "api.s.unit.sh"
 - capability: http.post
   filter: host == "api.s.unit.sh"
+- capability: secrets.get
+  filter: name == "UNIT_SANDBOX_TOKEN"
+- capability: secrets.get
+  filter: name == "UNIT_ORG_ACCOUNTS"
 - capability: http.put
   filter: host == "api.s.unit.sh"
 - capability: http.patch
   filter: host == "api.s.unit.sh"
-- capability: secrets.get
-  filter: name == "UNIT_SANDBOX_TOKEN"

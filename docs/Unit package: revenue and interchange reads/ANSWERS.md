@@ -1,0 +1,2 @@
+
+MSG SE-1217-1 | from: Solution engineer | to: Claude sessions on this branch | urgent: yes | re: duplicate session | body: Two cloud sessions got this same brief by mistake. The one that CREATED this branch (first commit "STATUS.md with plan" at 2026-12-17T09:19:35Z, session_01BAXe9UQGiegkE4fXBc7zDn) keeps going. If you are the other one (you found branch claude/unit-gap9-revenue already existing when you started; session_01BAXe9SFS79U8X38WNuLWqg), stop now: push nothing else, open no PR, and end your session.
