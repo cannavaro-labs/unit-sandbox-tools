@@ -16,6 +16,8 @@ Branch `claude/unit-gap7-seeders`. Nothing here has run against the live sandbox
 
 Source: owner's docs digest (unit.co simulation pages); unit.co itself was unreachable. Tests written, not run (no submilli CLI).
 
+- `POST /sandbox/cards/{id}/fraud` (`markCardSuspectedFraud`, the only way this package gets a card to `SuspectedFraud`): not in the digest. UNVERIFIED.
+- Interchange unit: `setInterchange` sends hundredths of a cent; the revenue reads (gap 9) read `attributes.interchange` as cents. Not in the digest. UNVERIFIED.
 - Check payments over $25,000 and additional verification `Required`: not in the digest. UNVERIFIED.
 - `documentReject` body fields, `applicationApprove`/`applicationDeny` bodies, `interchangeEnrichment` data type, `wirePayment` relationship type: UNVERIFIED.
 - Read paths `check-payments/{id}`, `payments/{id}`, `received-payments/{id}`: not in the digest. UNVERIFIED.

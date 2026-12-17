@@ -10,6 +10,11 @@
 // createDepositAccount, createIndividualVirtualDebitCard, receiveSandboxAch,
 // simulateCardPurchase, simulateCardAuthorization) stay in lib.ts and are reused.
 //
+// UNVERIFIED (not in the docs digest): the `POST sandbox/cards/{id}/fraud` call behind
+// `markCardSuspectedFraud` (path, verb and empty body), the `interchange-enrichment` call and its
+// unit (hundredths of a cent here; the revenue reads treat `attributes.interchange` as cents),
+// and whether a simulated check payment over $25,000 gets additional verification `Required`.
+//
 // SANDBOX ONLY: the base URL below is the only host this file builds URLs for.
 
 import { get, post, Response } from "submilli:http";
