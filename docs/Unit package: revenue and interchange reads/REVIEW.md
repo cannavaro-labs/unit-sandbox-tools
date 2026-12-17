@@ -71,3 +71,48 @@ Owner decision: `accountKind` must never come from the caller or agent input. Fi
 5. **The list is trusted.** An id the operator puts in `UNIT_ORG_ACCOUNTS` is treated as revenue or reserve even if the live record has a customer; the package does not second-guess it, because Unit's docs do not say org accounts never have a customer.
 6. **PR 2 alignment:** PR 2 (seeders) was not touched. Its `setInterchange` should write hundredths of a cent as its input says; this PR now reads the record as dollars, so a seeded `121` should show as `"0.0121"`. Confirm on the live sandbox.
 7. Merge conflicts at the end of `lib.ts`, `types.ts`, `capabilities.yaml` and `docs/readme.md` with other PRs (keep both sides) are unchanged.
+
+## Final check 2026-12-17
+
+**Verdict: READY.** This is the fresh review the follow-up asked for: I read the new public functions, ran the offline tests and the fake-Unit/fake-policy harness. I made two small fixes (below).
+
+### Checks asked for
+
+- **No public function takes a caller-supplied `accountKind` or config.** The seven functions exported by `lib.ts` take: `listRevenueAccounts(program)`, `listReserveAccounts(program)`, `getRevenueAccount(accountId)`, `listRevenueTransactions(accountId, table?, options?)`, `checkInterchange(accountId, table, options?)`, `getInterestTotal(period)`, `getInterestTerms(accountId)`. `table` is the expected-tier data and `period` is a date range plus an optional id; neither reaches `check()` as a fact. Every `accountKind` handed to `check()` comes from `kindOf(orgAccounts(), liveRecord.id)`, where `orgAccounts()` reads the secret `UNIT_ORG_ACCOUNTS`; `parseOrgAccounts`, `kindOf` and `toRevenueTransaction` (which do take a kind) are exported from `revenue.ts` for tests only and are not re-exported by `lib.ts`. The harness (39 checks) passes extra and old-style arguments to every function and the kind stays `customer` for an unlisted account.
+- **Interchange is dollars:** read as an exact decimal string in dollars (parsed to whole micro-dollars), `expectedInterchange` and the gap are dollar strings, `amountCents` stays cents. PR 2's `setInterchange` takes dollars and sends hundredths of a cent (0.0121 sends 121), so a seeded 121 should read back here as `"0.0121"` (UNVERIFIED on the live sandbox).
+
+### Issues fixed (small commits on this branch)
+
+- `61b75e9` `listRevenueAccounts` / `listReserveAccounts` called `check()` **before** parsing the secret, so a malformed `UNIT_ORG_ACCOUNTS` was reported after the policy had been asked (the README said it throws before any policy check). Moved the parse first; added two checks to `spoof.test.js` (they fail without the fix). README sentence made exact: the single-account reads fetch the live account before the secret is parsed, then throw before the policy check and before anything is returned.
+- `3a8b389` the harness's `submilli.d.ts` and `runtime.js` stubs had no `put` or `patch`, so `harness/run.sh` stopped type-checking as soon as PR 4 (which imports both) was merged. Added the two stubs. No package code changed.
+
+### Tests run
+
+How I ran it (there is no `submilli` command in this session):
+
+- `tsc --strict` (TypeScript 6.0) against stub `submilli:*` module declarations (`get`, `post`, `put`, `patch`, secrets, security, url, test), and every test file in Node with stub runtime modules. The stubs have no secret and make no request, so the tests stop where the real ones do. Two behaviours of the real runtime are copied or skipped in Node: JSON keys are written sorted (copied; the base `ownedTags` test relies on it) and `JSON.parse` is checked against declared types (cannot be copied: the one base-test line that expects `TypeError` from `parseResource` is skipped in my run, and it also fails on plain `main`).
+- A script that reads `capabilities.yaml` and every `@capability` line, and checks names, fields and duplicate exports.
+
+- **This branch alone on `main`** (before and after my fixes): type-check clean; `lib.test.ts` and `revenue.test.ts` pass; its own harness `harness/run.sh` passes (39 fake-Unit checks); `capabilities.yaml` 44 entries = 44 `@capability` lines, no duplicates.
+- **In the scratch merge (order 1, 4, 3, 2):** merged third. Tree after this step: type-check clean, `applications`, `lib`, `payments-review`, `revenue` tests pass, 70 capabilities, none duplicated. The final merged tree also passes `harness/run.sh` (39 checks), which needs the `put`/`patch` stub fix above.
+
+### Rebase and merge notes
+
+- **Conflicted after PR 1 and PR 4:** `README.md`, `capabilities.yaml`, `lib.ts`, `types.ts` (append collisions; `docs/readme.md` merged on its own).
+- `README.md`: keep both. After the merge the policy example has six lines (four `http.*`, two `secrets.get`) and the sentence "All five are required" (PR 4) / "All four are required" (this PR) must read **"All six are required"**; a plain keep-both leaves both sentences.
+- `capabilities.yaml`: merge by entry. `requires:` ends with `http.get`, `http.post`, `secrets.get` (`UNIT_SANDBOX_TOKEN`), `http.put`, `http.patch`, `secrets.get` (`UNIT_ORG_ACCOUNTS`).
+- `lib.ts` and `types.ts`: keep both; restore the shared closing `} from "./types";` / `}` after the first block (see PR 4's note). `tsc` catches a miss.
+
+### Still open (none block the merge)
+
+- `UNIT_ORG_ACCOUNTS` is this package's own design (Unit has no org-account endpoint in the docs). The operator must create it and grant `secrets.get` for it; unset means every account is `customer`.
+- UNVERIFIED: the `interchange` field name on a transaction, the interest-total response shape, `extraFields[account]=interestTerms` and its response.
+- `getInterestTotal` with both `accountId` and `customerId` takes the caller's `customerId` as a fact without checking it belongs to the account; Unit then filters on both, so the result is the intersection and nothing extra is returned. Judgment, not changed.
+- Dialect risk (`unknown`, `as unknown as`): not known to be accepted by the real build.
+
+### What I could not run
+
+- `submilli build check --deny-warnings` and `submilli build test`: there is no `submilli` command here.
+- Whether the real build accepts TypeScript forms the base code does not use (`unknown`, `object`, object spread, `as unknown as`, and for the applications code `put` and `patch` from `submilli:http`).
+- Nothing was run against the live sandbox (and unit.co is blocked from this session, so the docs were not re-read; only what is already in the repo and the earlier review was used).
+- The live board was not updated: `LIVE_BOARD_TOKEN` is not set in this session.
