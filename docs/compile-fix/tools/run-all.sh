@@ -20,3 +20,4 @@ for t in applications lib payments-review revenue seed; do
   node --harmony-temporal -r "$H/stubs/runtime.js" -e 'require("'"$OUT"'/js/packages/unit/tests/'$t'.test.js").main(); console.log("   passed")' 2>&1 | grep -v "^    at " | tail -12
 done
 echo "== spoof.test.js"; node --harmony-temporal -r "$H/stubs/runtime.js" "$H/spoof.test.js" 2>&1 | grep -v "^    at " | tail -12
+echo "== received-payments.e2e.test.js"; H="$H" node --harmony-temporal "$ROOT/docs/unit-interchange-received/received-payments.e2e.test.js" 2>&1 | grep -v "^    at " | tail -20

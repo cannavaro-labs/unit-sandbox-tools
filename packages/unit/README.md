@@ -140,13 +140,16 @@ An organization-wide interest total (no account, no customer) has `program` and
 `accountKind` `""`, so a rule on `program == "unit"` denies it; only totals narrowed to an
 account or customer can be allowed. Narrowed to a customer, `accountKind` is `"customer"`.
 
-**Interchange is in dollars.** Unit's docs show a card transaction's interchange as a decimal
-string in dollars (for example `"0.0121"`); the sandbox enrichment input is an integer in
-hundredths of a cent (`121` becomes `"0.0121"`). The package reads the record's value as
-dollars, and `interchange`, `expectedInterchange`, `interchangeGap` and the report totals
-(`actual`, `expected`, `gap`) are exact decimal strings in dollars. The math is done in whole
-micro-dollars, so there is no floating-point drift and nothing is rounded: a value with more
-than 6 decimals, or not a decimal string, throws instead of being guessed. Transaction
+**Interchange: Unit sends cents, this tool returns dollars.** Unit returns money in cents
+everywhere, and a card transaction's `interchange` is a decimal string of cents (Unit's docs
+example: `"2.43"`). The sandbox enrichment input is an integer in hundredths of a cent, so
+`setInterchange` with `4.30` dollars (43000) shows on the record as `"430"` (cents). The package
+reads the record's value as cents, and `interchange`, `expectedInterchange`, `interchangeGap` and
+the report totals (`actual`, `expected`, `gap`) are exact decimal strings in dollars, like
+`amountCents` to dollars. The math is done in whole micro-dollars, so there is no floating-point
+drift and nothing is rounded: a value with digits finer than hundredths of a cent, more than 6
+decimals, or not a decimal, throws instead of being guessed (a number such as `430` is accepted
+like the string). Transaction
 `amountCents` stays in cents. Expected interchange comes from a tier table you pass as data
 (`rateBps` in basis points, `fixedCents` in cents), never hardcoded. **UNVERIFIED:** the
 field name `interchange` on the transaction record; nothing here has run against the live
@@ -307,6 +310,8 @@ Source: `src/payments-review.ts`. Sandbox only. Every call reads its facts (`pro
 | `unit.co/stopPayments.list` / `.get` / `.create` / `.disable` | `listStopPayments`, `getStopPayment`, `createStopPayment`, `disableStopPayment` | `/stop-payments` |
 
 Wires are listed and read with `listPayments` and `getPayment`.
+
+**Received payments include Completed ones.** Unit's `GET /received-payments` hides status `Completed` unless `filter[includeCompleted]=true` is sent (default false), and refuses that filter together with `filter[status][]`. So `listReceivedPayments` sends `filter[includeCompleted]=true` when no `status` is given, and returns every status. With a `status` it sends only `filter[status][0]=<status>`. `includeCompleted: false` sends neither (Unit's own default: open payments only; ignored when `status` is set). The sandbox's seeded ACH payments (`receiveSandboxAch` completes them) are Completed, so before this change a list returned none of them. `returnReceivedAchPayment` reads the payment, takes its `receivePaymentTransaction` id and posts `returns/{transactionId}`: it works on Completed payments (they have the transaction) and is refused on Pending ones (no transaction yet). Unit notes the Return API is not enabled by default for all customers.
 
 Demo limits: Unit requires additional verification only for checks over about $25,000, so a rule on `checkPayment.approveVerification` must allow amounts above that (for example `amount <= 30000`).
 

@@ -675,8 +675,9 @@ export interface RevenueTransaction {
     /** Merchant category code, or null. */
     merchantType: number | null;
     /**
-     * Interchange in DOLLARS as an exact decimal string, such as "0.0121", as Unit reports it on the
-     * record (the field name `interchange` is UNVERIFIED); null when absent. Never a float.
+     * Interchange in DOLLARS as an exact decimal string, such as "0.0121", converted from what Unit
+     * reports on the record: CENTS with decimals ("1.21", "430" is $4.30; the field name `interchange`
+     * is UNVERIFIED); null when absent. Never a float.
      */
     interchange: string | null;
     /** The matching tier's name; "" when no table was given, nothing matched, or the record is not a card purchase. */
@@ -1078,8 +1079,13 @@ export interface ReceivedAchPayment {
 
 /** Paging and an optional status for `listReceivedPayments`. */
 export interface ReceivedPaymentListOptions extends AccountListOptions {
-    /** Only payments in this status, such as "PendingReview". */
+    /** Only payments in this status, such as "PendingReview". When set, `includeCompleted` is ignored. */
     status?: string;
+    /**
+     * Whether to include Completed payments when no status is given. Default true (sends Unit's
+     * `filter[includeCompleted]=true`). False is Unit's own default: open payments only. Ignored when `status` is set.
+     */
+    includeCompleted?: boolean;
 }
 
 /** The result of returning a received ACH payment. */
