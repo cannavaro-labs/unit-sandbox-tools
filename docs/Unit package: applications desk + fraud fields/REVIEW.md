@@ -54,3 +54,35 @@ I ran every operation against a fake Unit with the demo rules written as code, a
 - `submilli build check` and `submilli build test` (no `submilli` command here). I type-checked with `tsc` against stub `submilli:*` modules and ran `applications.test.ts` and the base test in Node with stubs.
 - Two behaviours of the real runtime cannot be copied in Node: typed `JSON.parse` (the file uses `object` for the flag fields; unknown if that is accepted) and anything that needs the live API.
 - Nothing was run against the live sandbox.
+
+## Final check 2026-12-17
+
+**Verdict: READY** (unchanged). No code change in this pass.
+
+### Tests run
+
+How I ran it (there is no `submilli` command in this session):
+
+- `tsc --strict` (TypeScript 6.0) against stub `submilli:*` module declarations (`get`, `post`, `put`, `patch`, secrets, security, url, test), and every test file in Node with stub runtime modules. The stubs have no secret and make no request, so the tests stop where the real ones do. Two behaviours of the real runtime are copied or skipped in Node: JSON keys are written sorted (copied; the base `ownedTags` test relies on it) and `JSON.parse` is checked against declared types (cannot be copied: the one base-test line that expects `TypeError` from `parseResource` is skipped in my run, and it also fails on plain `main`).
+- A script that reads `capabilities.yaml` and every `@capability` line, and checks names, fields and duplicate exports.
+
+- **This branch alone on `main`:** type-check clean; `applications.test.ts` and `lib.test.ts` pass; `capabilities.yaml` has 49 entries, matching the 49 `@capability` lines, no duplicates, no name exported twice.
+- **In the scratch merge (order 1, 4, 3, 2):** merged second, after PR 1. Tree after this step: type-check clean, `applications`, `lib` and `payments-review` tests pass, 63 capabilities, none duplicated.
+
+### Rebase and merge notes
+
+- **Conflicted after PR 1, trivially:** `capabilities.yaml`, `lib.ts`, `types.ts` (all end-of-file appends). `README.md` and `docs/readme.md` merged on their own.
+- `lib.ts` and `types.ts`: keep both sides. Watch the shared closing line: git leaves one `} from "./types";` (in `lib.ts`) or `}` plus the `// ----` rule (in `types.ts`) after the second block, so a plain "delete the markers" leaves the first block unclosed. `tsc` reports it at once (TS1131).
+- `capabilities.yaml`: git cuts the sorted entries at odd places, so do not edit by hand; merge by entry name. The `requires:` list gains `http.put` and `http.patch` (it must keep both, plus whatever PR 3 adds).
+- This PR is the base of PR 2: PR 2's branch already contains these commits (same `applications.ts`, byte for byte). After this merges, PR 2 shows only its own commits.
+
+### Still open (none block the merge)
+
+- Same as above in this file: `put` and `patch` exported by `submilli:http` is the biggest build risk; the cancel, beneficial-owner and `Required` document word are UNVERIFIED.
+
+### What I could not run
+
+- `submilli build check --deny-warnings` and `submilli build test`: there is no `submilli` command here.
+- Whether the real build accepts TypeScript forms the base code does not use (`unknown`, `object`, object spread, `as unknown as`, and for the applications code `put` and `patch` from `submilli:http`).
+- Nothing was run against the live sandbox (and unit.co is blocked from this session, so the docs were not re-read; only what is already in the repo and the earlier review was used).
+- The live board was not updated: `LIVE_BOARD_TOKEN` is not set in this session.
