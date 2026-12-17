@@ -721,3 +721,67 @@ export interface DocumentRejectInput {
     /** Free text, at most 255 characters. */
     reasonText?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Sandbox seeders for the Unit desks (src/seed.ts).
+// ---------------------------------------------------------------------------
+
+/** The application outcomes Unit's sandbox can be steered to with reserved SSNs. */
+export type ApplicationOutcome = "Approved" | "AwaitingDocuments" | "PendingReview" | "Denied";
+
+/** What a sandbox seeder did to one record. */
+export interface SeedResult {
+    /** Id of the record created or changed. */
+    id: string;
+    /** Its Unit resource type, as returned. */
+    type: string;
+    /** Its status after the call, "" when Unit returned none. */
+    status: string;
+    /** The program the owner carries. */
+    program: string;
+    /** Account id, "" when the record has none. */
+    accountId: string;
+    /** Amount in cents, 0 when the record has none. */
+    amountCents: number;
+}
+
+/** A simulated received ACH payment that is NOT completed, so it can still be returned. */
+export interface SandboxReceivedAchInput {
+    /** Amount in cents, a positive integer. */
+    amountCents: number;
+    /** Date the payment completes, YYYY-MM-DD. Unit never completes it by itself in the sandbox. Today (UTC) when omitted. */
+    completionDate?: string;
+    /** Originator name, at most 16 characters; "Sandbox Seed" when omitted. */
+    companyName?: string;
+    /** Company entry description, at most 10 characters; "Seed ACH" when omitted. */
+    description?: string;
+    /** Three-letter SEC code; Unit defaults to WEB when omitted. */
+    secCode?: string;
+}
+
+/** A simulated incoming wire or sandbox check payment. */
+export interface SandboxMoneyInput {
+    /** Amount in cents, a positive integer. */
+    amountCents: number;
+    /** Payment description, at most 50 characters (wires). "Seed wire" when omitted. */
+    description?: string;
+    /** Serial number printed on the check (check payments). */
+    checkNumber?: string;
+}
+
+/** Where a sandbox check payment can be moved next. */
+export type CheckPaymentStep =
+    | "mail"
+    | "InLocalArea"
+    | "InProduction"
+    | "ReRoute"
+    | "deliver"
+    | "returnToSender";
+
+/** Why a sandbox application document is rejected. Fields are not in Unit's published docs: UNVERIFIED. */
+export interface DocumentRejectInput {
+    /** Unit rejection reason code. UNVERIFIED. */
+    reasonCode?: string;
+    /** Free-text reason. UNVERIFIED. */
+    reason?: string;
+}

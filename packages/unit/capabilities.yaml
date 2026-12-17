@@ -644,3 +644,191 @@ requires:
   filter: host == "api.s.unit.sh"
 - capability: secrets.get
   filter: name == "UNIT_SANDBOX_TOKEN"
+- name: unit.co/sandbox.applicationApprove
+  description: 'Sandbox seeding: approve an application in `PendingReview` or `AwaitingDocuments`.'
+  fields:
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.applicationDeny
+  description: 'Sandbox seeding: deny an application in `PendingReview` or `AwaitingDocuments`.'
+  fields:
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.documentApprove
+  description: 'Sandbox seeding: approve one document of an application.'
+  fields:
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.documentReject
+  description: 'Sandbox seeding: reject one document of an application.'
+  fields:
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.markCardFraud
+  description: 'Sandbox seeding: mark a card as suspected fraud.'
+  fields:
+    accountId:
+      type: string
+    cardId:
+      type: string
+    customerId:
+      type: string
+    fraudFlag:
+      type: boolean
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.setInterchange
+  description: 'Sandbox seeding: set the interchange of a card transaction (PurchaseTransaction, AtmTransaction or CardTransaction).'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    interchange:
+      type: number
+    program:
+      type: string
+- name: unit.co/sandbox.checkDepositApprove
+  description: 'Sandbox seeding: approve a check deposit in `PendingReview`; it becomes `Pending`.'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.checkDepositTransmit
+  description: 'Sandbox seeding: transmit a `Pending` check deposit to the network; it becomes `Clearing`.'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.checkDepositClear
+  description: 'Sandbox seeding: clear a `Clearing` check deposit at once; it becomes `Sent` and a transaction posts.'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.checkDepositReturn
+  description: 'Sandbox seeding: return a `Sent` check deposit, for testing.'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.checkPaymentCreate
+  description: 'Sandbox seeding: simulate the creation of a check payment on a deposit account.'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/sandbox.checkPaymentAdvance
+  description: 'Sandbox seeding: move a check payment along: mail, InLocalArea, InProduction, ReRoute, deliver or returnToSender.'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.wireReceive
+  description: 'Sandbox seeding: simulate an incoming wire.'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/sandbox.wireTransmit
+  description: 'Sandbox seeding: transmit a `Pending` outgoing wire; it becomes `Sent`.'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.receivedAchCreate
+  description: 'Sandbox seeding: create a received ACH payment and leave it `Pending`, so it can be returned or stopped before it completes (unlike `receiveSandboxAch`, which completes it).'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/sandbox.receivedAchComplete
+  description: 'Sandbox seeding: complete a `Pending` or `Advanced` received payment.'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
