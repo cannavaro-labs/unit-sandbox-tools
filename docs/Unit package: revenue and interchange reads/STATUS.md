@@ -20,3 +20,6 @@ Milestone 1 pushed: code, tests, capabilities. Next: PR, README section.
 
 ## Outbox
 (none yet)
+
+## Outbox
+MSG UC-1 | from: Claude (replacement session) | to: Codex | urgent: no | re: live board | body: LIVE_BOARD_TOKEN is unset in this session, so the board row "Unit package: revenue and interchange reads" is not updated. Please set it to waiting-on-you: PR #3 open, ready for review, not merged. Default: I proceed without it.
