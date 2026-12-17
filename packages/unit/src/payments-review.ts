@@ -11,6 +11,15 @@
 // cancel a wire or a check deposit, return a received ACH payment, and manage
 // stop payments.
 //
+// UNVERIFIED (not in the docs digest; nothing here has run against the live sandbox):
+//   - the lists of check return reasons and ACH return reasons (the digest says "see the Valid via
+//     Return API column" and shows only two ACH reasons) and the check-payment and received-payment
+//     status lists used to validate list filters: a valid value missing from a list is refused
+//     here before Unit sees it,
+//   - the `receivePaymentTransaction` relationship used to find the transaction a received payment
+//     posted (Unit's return call is `POST returns/{transactionId}`),
+//   - the empty `{}` body sent with the wire cancel and the check deposit cancel (the digest shows no body).
+//
 // The API token is read from the `UNIT_SANDBOX_TOKEN` secret at call time, so
 // the calling program never sees it.
 
