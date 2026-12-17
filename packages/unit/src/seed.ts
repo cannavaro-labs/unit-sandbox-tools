@@ -171,14 +171,14 @@ export function markCardSuspectedFraud(cardId: string): SeedResult {
  */
 export function interchangeHundredthsOfCent(dollarsValue: number): number {
     const text = typeof dollarsValue === "number" && Number.isFinite(dollarsValue) ? String(dollarsValue) : "";
-    const match = /^(\d+)(?:\.(\d{1,4}))?$/.exec(text);
-    if (match === null) {
+    if (!/^\d+(\.\d{1,4})?$/.test(text)) {
         throw new RangeError(
             "interchange must be a positive amount in dollars with at most 4 decimals (a whole number of hundredths of a cent)",
         );
     }
-    const whole = Number(match[1]);
-    const fraction = Number((match[2] ?? "").padEnd(4, "0"));
+    const dot = text.indexOf(".");
+    const whole = Number(dot === -1 ? text : text.slice(0, dot));
+    const fraction = Number((dot === -1 ? "" : text.slice(dot + 1)).padEnd(4, "0"));
     const hundredths = whole * 10000 + fraction;
     if (!Number.isSafeInteger(hundredths) || hundredths <= 0) {
         throw new RangeError("interchange must be a positive amount in dollars that fits a whole number of hundredths of a cent");
