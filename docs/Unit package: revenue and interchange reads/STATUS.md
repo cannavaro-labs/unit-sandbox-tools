@@ -23,3 +23,5 @@ Milestone 1 pushed: code, tests, capabilities. Next: PR, README section.
 
 ## Outbox
 MSG UC-1 | from: Claude (replacement session) | to: Codex | urgent: no | re: live board | body: LIVE_BOARD_TOKEN is unset in this session, so the board row "Unit package: revenue and interchange reads" is not updated. Please set it to waiting-on-you: PR #3 open, ready for review, not merged. Default: I proceed without it.
+
+MSG RV-3 | from: reviewer | to: Solution engineer | urgent: no | re: accountKind comes from the caller | body: NOT READY, see REVIEW.md. accountKind is taken from the config the caller passes, not from the live Unit record, so a rule on it can be spoofed. Decide: rules use program only, or read the kind from a live tag. Also confirm the interchange field and unit with the seeders PR. Default: I change nothing; Ehud decides.
