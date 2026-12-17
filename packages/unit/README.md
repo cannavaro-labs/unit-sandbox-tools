@@ -291,6 +291,8 @@ Source: `src/payments-review.ts`. Sandbox only. Every call reads its facts (`pro
 
 Wires are listed and read with `listPayments` and `getPayment`.
 
+**Received payments include Completed ones.** Unit's `GET /received-payments` hides status `Completed` unless `filter[includeCompleted]=true` is sent (default false), and refuses that filter together with `filter[status][]`. So `listReceivedPayments` sends `filter[includeCompleted]=true` when no `status` is given, and returns every status. With a `status` it sends only `filter[status][0]=<status>`. `includeCompleted: false` sends neither (Unit's own default: open payments only; ignored when `status` is set). The sandbox's seeded ACH payments (`receiveSandboxAch` completes them) are Completed, so before this change a list returned none of them. `returnReceivedAchPayment` reads the payment, takes its `receivePaymentTransaction` id and posts `returns/{transactionId}`: it works on Completed payments (they have the transaction) and is refused on Pending ones (no transaction yet). Unit notes the Return API is not enabled by default for all customers.
+
 Demo limits: Unit requires additional verification only for checks over about $25,000, so a rule on `checkPayment.approveVerification` must allow amounts above that (for example `amount <= 30000`).
 
 Not built, on purpose: Unit's API has no approve or reject call for wires or check deposits (Dashboard only). Wire and check deposit review stay in the Dashboard.

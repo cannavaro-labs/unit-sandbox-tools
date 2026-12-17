@@ -29,6 +29,7 @@ import {
     optionalStatus,
     parseReview,
     parseReviewList,
+    receivedPaymentListQuery,
     receivedTransactionIdOf,
     requireReason,
     requireRecordAmount,
@@ -100,6 +101,17 @@ const ACH_STOP = `{"data":[
     "customer":{"data":{"type":"customer","id":"101"}}}}
 ]}`;
 
+const COMPLETED_LIST = `{"data":[
+  {"type":"achReceivedPayment","id":"1211","attributes":{"createdAt":"2026-12-03T09:00:00.000Z","status":"Completed",
+    "amount":12500,"direction":"Credit","companyName":"Demo Utility Co","description":"Utility"},
+   "relationships":{"account":{"data":{"type":"depositAccount","id":"201"}},"customer":{"data":{"type":"customer","id":"101"}},
+    "receivePaymentTransaction":{"data":{"type":"transaction","id":"1311"}}}},
+  {"type":"achReceivedPayment","id":"1212","attributes":{"createdAt":"2026-12-03T09:05:00.000Z","status":"Completed",
+    "amount":320000,"direction":"Credit","companyName":"Demo Rent Co","description":"Rent"},
+   "relationships":{"account":{"data":{"type":"depositAccount","id":"201"}},"customer":{"data":{"type":"customer","id":"101"}},
+    "receivePaymentTransaction":{"data":{"type":"transaction","id":"1312"}}}}
+]}`;
+
 const RETURNED = `{"data":{"type":"returnedReceivedAchTransaction","id":"1501","attributes":{
   "createdAt":"2026-12-02T10:00:00.000Z","amount":125000,"direction":"Credit","reason":"UnauthorizedDebitToConsumer"},
   "relationships":{"account":{"data":{"type":"depositAccount","id":"201"}}}}}`;
@@ -159,6 +171,32 @@ function main(): void {
             "page%5Blimit%5D=50&page%5Boffset%5D=0&filter%5BcustomerId%5D=101&filter%5BaccountId%5D=201&filter%5Bstatus%5D%5B0%5D=PendingReview",
         "status filter is an indexed array",
     );
+    label("received payments list: Completed ones are asked for, and status and includeCompleted are never sent together");
+    const base = "page%5Blimit%5D=50&page%5Boffset%5D=0";
+    const withCompleted = receivedPaymentListQuery(page, "", "", "", true);
+    assert(withCompleted === base + "&filter%5BincludeCompleted%5D=true", "default sends includeCompleted=true");
+    assert(!withCompleted.includes("filter%5Bstatus%5D"), "and no status filter");
+    const pendingOnly = receivedPaymentListQuery(page, "", "", "Pending", true);
+    assert(pendingOnly === base + "&filter%5Bstatus%5D%5B0%5D=Pending", "a status sends only the status filter");
+    assert(!pendingOnly.includes("includeCompleted"), "no includeCompleted with a status");
+    assert(receivedPaymentListQuery(page, "", "", "", false) === base, "includeCompleted false sends neither (Unit's default)");
+    assert(!receivedPaymentListQuery(page, "", "", "Pending", false).includes("includeCompleted"), "false with a status: still only the status");
+    assert(
+        receivedPaymentListQuery(page, "101", "201", "", true) ===
+            base + "&filter%5BcustomerId%5D=101&filter%5BaccountId%5D=201&filter%5BincludeCompleted%5D=true",
+        "with customer and account",
+    );
+
+    label("two Completed received payments from a list document map amount, sender and transaction");
+    const completed = parseReviewList(COMPLETED_LIST);
+    const utility = toReceivedAchPayment(completed[0], "unit");
+    const rent = toReceivedAchPayment(completed[1], "unit");
+    assert(completed.length === 2, "both are in the list");
+    assert(utility.amountCents === 12500 && utility.companyName === "Demo Utility Co" && utility.transactionId === "1311", "Demo Utility Co");
+    assert(rent.amountCents === 320000 && rent.companyName === "Demo Rent Co" && rent.transactionId === "1312", "Demo Rent Co");
+    assert(utility.status === "Completed" && rent.status === "Completed" && utility.direction === "Credit", "status and direction");
+    assert(receivedTransactionIdOf(parseReview(RECEIVED_PENDING)) === "", "a Pending payment has no transaction yet");
+
     assert(optionalStatus(undefined, CHECK_PAYMENT_STATUSES) === "", "no status");
     assert(optionalStatus("PendingReview", CHECK_PAYMENT_STATUSES) === "PendingReview", "known status");
     assert(optionalStatus("Pending", RECEIVED_PAYMENT_STATUSES) === "Pending", "received status");

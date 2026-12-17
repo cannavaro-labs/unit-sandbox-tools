@@ -1060,8 +1060,13 @@ export interface ReceivedAchPayment {
 
 /** Paging and an optional status for `listReceivedPayments`. */
 export interface ReceivedPaymentListOptions extends AccountListOptions {
-    /** Only payments in this status, such as "PendingReview". */
+    /** Only payments in this status, such as "PendingReview". When set, `includeCompleted` is ignored. */
     status?: string;
+    /**
+     * Whether to include Completed payments when no status is given. Default true (sends Unit's
+     * `filter[includeCompleted]=true`). False is Unit's own default: open payments only. Ignored when `status` is set.
+     */
+    includeCompleted?: boolean;
 }
 
 /** The result of returning a received ACH payment. */

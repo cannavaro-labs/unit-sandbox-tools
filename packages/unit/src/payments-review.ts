@@ -63,6 +63,7 @@ import {
     returnAchBody,
     returnCheckPaymentBody,
     ReviewResource,
+    receivedPaymentListQuery,
     statusListQuery,
     STOP_PAYMENT_STATUSES,
     stopPaymentStatusOf,
@@ -281,9 +282,12 @@ export function cancelCheckDeposit(checkDepositId: string): CheckDeposit {
 // ---------------------------------------------------------------------------
 
 /**
- * List the ACH payments received by the program's accounts.
+ * List the ACH payments received by the program's accounts. By default every status is returned,
+ * Completed included: Unit hides Completed payments unless `filter[includeCompleted]=true` is sent, so
+ * this sends it when no status is given. With a status, only that status is asked for (Unit refuses
+ * both filters together). `includeCompleted: false` restores Unit's own default (open payments only).
  * @param program The client program.
- * @param options Customer, account or status to narrow to, and paging.
+ * @param options Customer, account or status to narrow to, `includeCompleted`, and paging.
  * @returns One page of received payments.
  * @capability unit.co/receivedPayments.list { program: string, customerId: string, accountId: string, status: string }
  */
@@ -295,7 +299,7 @@ export function listReceivedPayments(program: string, options?: ReceivedPaymentL
     const page = pageRequest(options?.limit, options?.offset);
     check("unit.co/receivedPayments.list", { program: wanted, customerId, accountId, status });
 
-    const records = parseReviewList(read("received-payments?" + statusListQuery(page, customerId, accountId, status)));
+    const records = parseReviewList(read("received-payments?" + receivedPaymentListQuery(page, customerId, accountId, status, options?.includeCompleted ?? true)));
     const owners = new Map<string, string>();
     const items: ReceivedAchPayment[] = [];
     for (const record of records) {

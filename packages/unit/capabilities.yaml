@@ -973,7 +973,7 @@ provides:
     status:
       type: string
 - name: unit.co/receivedPayments.list
-  description: 'List the ACH payments received by the program''s accounts.'
+  description: 'List the ACH payments received by the program''s accounts, every status by default (Completed included).'
   fields:
     accountId:
       type: string

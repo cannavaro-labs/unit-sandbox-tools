@@ -222,6 +222,34 @@ export function statusListQuery(page: PageRequest, customerId: string, accountId
 }
 
 /**
+ * The query for `GET /received-payments`. Unit hides payments with status "Completed" unless
+ * `filter[includeCompleted]=true` is sent (default false), and refuses that filter together with
+ * `filter[status][]`. So: with a status, only the status filter is sent; with none and
+ * `includeCompleted` true, `filter[includeCompleted]=true` is sent so every status is returned;
+ * with none and `includeCompleted` false, neither is sent (Unit's own default: open payments only).
+ * @param page Paging.
+ * @param customerId Customer id, or "".
+ * @param accountId Account id, or "".
+ * @param status Status, or "".
+ * @param includeCompleted Whether to ask Unit for Completed payments too; ignored when a status is given.
+ * @returns The encoded query, without the leading "?".
+ */
+export function receivedPaymentListQuery(
+    page: PageRequest,
+    customerId: string,
+    accountId: string,
+    status: string,
+    includeCompleted: boolean,
+): string {
+    if (status !== "" || !includeCompleted) {
+        return statusListQuery(page, customerId, accountId, status);
+    }
+    const extra = new Map<string, string>();
+    extra.set("filter[includeCompleted]", "true");
+    return listQuery(page, { customerId, accountId }) + "&" + encodeQuery(extra);
+}
+
+/**
  * A validated stop payment, read once from the caller's object.
  * @param input The caller's request.
  * @returns The request with every field checked.
