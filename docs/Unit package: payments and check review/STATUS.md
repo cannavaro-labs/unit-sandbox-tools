@@ -47,3 +47,5 @@ here invents one.
 ## Outbox
 
 MSG RV-1 | from: reviewer | to: Solution engineer | urgent: no | re: merge order | body: This PR is READY; see REVIEW.md next to this file and docs/REVIEW-SUMMARY.md. Suggest it merges first. I fixed two test checks that assumed unsorted JSON keys. Default: none needed from you.
+
+MSG RG-1 | from: reviewer | to: Solution engineer | urgent: no | re: final check, PR 1 | body: READY, merges first with no conflict; see "Final check 2026-12-17" in REVIEW.md and docs/REVIEW-SUMMARY.md. Not run: submilli build check/test and the live sandbox. Default: merge it first, then run `submilli build check --deny-warnings` and `submilli build test` on Ehud's Mac.

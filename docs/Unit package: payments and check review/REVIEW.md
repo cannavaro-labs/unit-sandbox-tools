@@ -38,3 +38,30 @@ It can merge as it is. It is the best one to merge first (it needs nothing from 
 - `submilli build check` and `submilli build test`: there is no `submilli` command here.
 - I type-checked with `tsc` against stub `submilli:*` modules and ran the tests in Node with stubs. Two behaviours of the real runtime cannot be copied in Node: typed `JSON.parse` (one base test expects a `TypeError`), and sorted JSON keys (I copied that one).
 - Nothing was run against the live sandbox.
+
+## Final check 2026-12-17
+
+**Verdict: READY** (unchanged). No code change in this pass.
+
+### Tests run
+
+How I ran it (there is no `submilli` command in this session):
+
+- `tsc --strict` (TypeScript 6.0) against stub `submilli:*` module declarations (`get`, `post`, `put`, `patch`, secrets, security, url, test), and every test file in Node with stub runtime modules. The stubs have no secret and make no request, so the tests stop where the real ones do. Two behaviours of the real runtime are copied or skipped in Node: JSON keys are written sorted (copied; the base `ownedTags` test relies on it) and `JSON.parse` is checked against declared types (cannot be copied: the one base-test line that expects `TypeError` from `parseResource` is skipped in my run, and it also fails on plain `main`).
+- A script that reads `capabilities.yaml` and every `@capability` line, and checks names, fields and duplicate exports.
+
+- **This branch alone on `main`:** type-check clean; `lib.test.ts` and `payments-review.test.ts` pass; `capabilities.yaml` has 51 entries, matching the 51 `@capability` lines (same fields), no duplicate names, no name exported twice.
+- **In the scratch merge of all four (order 1, 4, 3, 2):** this PR merged first with **no conflict**. The full merged tree type-checks clean and all five test files pass (83 capabilities, none duplicated).
+
+### Rebase and merge notes
+
+- First in the order and nothing to rebase: it merges cleanly onto today's `main`.
+- Every later PR conflicts with it at the end of `lib.ts`, `types.ts` and `capabilities.yaml` (append collisions). That is expected; see `docs/REVIEW-SUMMARY.md` for how each was resolved.
+- Cosmetic: the README section for this PR is appended after "License". Move it above "Install" when convenient; not blocking.
+
+### What I could not run
+
+- `submilli build check --deny-warnings` and `submilli build test`: there is no `submilli` command here.
+- Whether the real build accepts TypeScript forms the base code does not use (`unknown`, `object`, object spread, `as unknown as`, and for the applications code `put` and `patch` from `submilli:http`).
+- Nothing was run against the live sandbox (and unit.co is blocked from this session, so the docs were not re-read; only what is already in the repo and the earlier review was used).
+- The live board was not updated: `LIVE_BOARD_TOKEN` is not set in this session.
