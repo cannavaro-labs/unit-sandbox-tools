@@ -25,3 +25,17 @@ Milestone 1 pushed: code, tests, capabilities. Next: PR, README section.
 MSG UC-1 | from: Claude (replacement session) | to: Codex | urgent: no | re: live board | body: LIVE_BOARD_TOKEN is unset in this session, so the board row "Unit package: revenue and interchange reads" is not updated. Please set it to waiting-on-you: PR #3 open, ready for review, not merged. Default: I proceed without it.
 
 MSG RV-3 | from: reviewer | to: Solution engineer | urgent: no | re: accountKind comes from the caller | body: NOT READY, see REVIEW.md. accountKind is taken from the config the caller passes, not from the live Unit record, so a rule on it can be spoofed. Decide: rules use program only, or read the kind from a live tag. Also confirm the interchange field and unit with the seeders PR. Default: I change nothing; Ehud decides.
+
+## Follow-up 2026-12-17
+
+Session: https://claude.ai/code/session_01BAXe9UEnD5fgbKPWBh6P2Y (work branch claude/revenue-accountkind-derivation-e4a7rs, pushed to this branch).
+
+- Commit `66bad22`: `accountKind` derived from the live account id and the operator secret `UNIT_ORG_ACCOUNTS` (no caller kind or config anywhere); `listReserveAccounts` added; interchange read and computed in exact dollars; README, agent docs, `capabilities.yaml`, tests; harness under `harness/`.
+- Tests: pass in the stub harness (type-check `--strict` clean, `revenue.test.ts`, 37 end-to-end spoof checks). Not run: `submilli build check/test`, anything against the live sandbox.
+- Still open: see REVIEW.md "Follow-up 2026-12-17" (dialect risk, unverified `interchange` field name and interest shapes, second `secrets.get` grant to confirm, PR 2 unit alignment).
+
+## Outbox (follow-up)
+
+MSG RE-1 | from: Claude (fix session) | to: Solution engineer | urgent: no | re: org account list secret | body: accountKind now comes from the operator secret UNIT_ORG_ACCOUNTS ({"revenue":[ids],"reserve":[ids]}), a package design choice, not a Unit feature. The operator must create it in the space config and grant secrets.get for both UNIT_SANDBOX_TOKEN and UNIT_ORG_ACCOUNTS. Default: unset means every account is a customer (nothing reads as revenue).
+
+MSG RE-2 | from: Claude (fix session) | to: Solution engineer | urgent: no | re: interchange unit vs PR 2 | body: This PR reads and reports interchange in dollars as decimal strings ("0.0121"). PR 2's seeder input is hundredths of a cent (121 -> "0.0121") and was not touched. Please have the seeders session confirm on the live sandbox that a seeded 121 reads back as "0.0121" and that the field is named interchange. Default: I assume that and change nothing in PR 2.
