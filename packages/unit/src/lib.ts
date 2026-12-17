@@ -1460,6 +1460,28 @@ function ownerProgram(record: Resource, cache: Map<string, string>): string {
     return accountProgram(fetchAccount(requireId(accountId, "account id")), cache);
 }
 
+export {
+    checkInterchange,
+    getInterestTerms,
+    getInterestTotal,
+    getRevenueAccount,
+    listReserveAccounts,
+    listRevenueAccounts,
+    listRevenueTransactions,
+} from "./revenue";
+export {
+    AccountKind,
+    InterchangeReport,
+    InterchangeSummary,
+    InterchangeTable,
+    InterchangeTier,
+    InterestPeriod,
+    InterestTerms,
+    InterestTotal,
+    RevenueAccount,
+    RevenueTransaction,
+    RevenueTransactionOptions,
+} from "./types";
 // Applications desk: operations live in src/applications.ts.
 export {
     approveSandboxApplication,
@@ -1512,3 +1534,7 @@ export {
     SandboxReceivedAchInput,
     SeedResult,
 } from "./types";
+
+// Payment review, cancels, returns and stop payments (src/payments-review.ts).
+export { approveCheckPaymentVerification, cancelCheckDeposit, cancelCheckPayment, cancelWirePayment, createStopPayment, disableStopPayment, getCheckPayment, getReceivedPayment, getStopPayment, listCheckPayments, listReceivedPayments, listStopPayments, returnCheckPayment, returnReceivedAchPayment } from "./payments-review";
+export { AchReturn, CheckPayment, CheckPaymentListOptions, ReceivedAchPayment, ReceivedPaymentListOptions, StopPayment, StopPaymentInput, StopPaymentListOptions } from "./types";

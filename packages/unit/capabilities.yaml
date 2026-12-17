@@ -790,6 +790,297 @@ provides:
   fields:
     program:
       type: string
+- name: unit.co/interchange.check
+  description: Read an account's transactions with expected interchange and the gap per card purchase. Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/interest.total
+  description: Total interest accrued over a period (organization token). Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/interestTerms.get
+  description: Read a deposit account's interest terms. Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/revenueAccounts.get
+  description: Fetch one revenue, reserve or customer account; the kind comes from the operator list, never the call. Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/reserveAccounts.list
+  description: List the operator's reserve accounts for a program. Read only.
+  fields:
+    accountKind:
+      type: string
+    program:
+      type: string
+- name: unit.co/revenueAccounts.list
+  description: List the operator's revenue accounts for a program. Read only.
+  fields:
+    accountKind:
+      type: string
+    program:
+      type: string
+- name: unit.co/revenueTransactions.list
+  description: List an account's transactions, newest first, with interchange. Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/checkPayments.list
+  description: 'List the program''s outgoing check payments.'
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/checkPayments.get
+  description: Fetch one check payment.
+  fields:
+    accountId:
+      type: string
+    additionalVerificationStatus:
+      type: string
+    amount:
+      type: number
+    amountCents:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/checkPayment.approveVerification
+  description: 'Approve the additional verification Unit asks for on an outgoing check (Unit requires it only for checks over about $25,000). Not an approval of a check "in review" for other reasons: Unit offers no such call.'
+  fields:
+    accountId:
+      type: string
+    additionalVerificationStatus:
+      type: string
+    amount:
+      type: number
+    amountCents:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/checkPayment.return
+  description: Return a check payment.
+  fields:
+    accountId:
+      type: string
+    additionalVerificationStatus:
+      type: string
+    amount:
+      type: number
+    amountCents:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    reason:
+      type: string
+    status:
+      type: string
+- name: unit.co/checkPayment.cancel
+  description: Cancel a check payment that has not been processed.
+  fields:
+    accountId:
+      type: string
+    additionalVerificationStatus:
+      type: string
+    amount:
+      type: number
+    amountCents:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/wire.cancel
+  description: Cancel a wire payment that has not been sent. Refused for any other payment type.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    amountCents:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/checkDeposit.cancel
+  description: Cancel a check deposit that has not cleared.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    amountCents:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/receivedPayments.list
+  description: 'List the ACH payments received by the program''s accounts.'
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/receivedPayments.get
+  description: Fetch one received ACH payment.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    amountCents:
+      type: number
+    customerId:
+      type: string
+    direction:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/returns.create
+  description: Return a received ACH payment. Unit returns it by the transaction the payment posted, which is read from the payment, so a payment that has not posted yet is refused.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    amountCents:
+      type: number
+    customerId:
+      type: string
+    direction:
+      type: string
+    program:
+      type: string
+    reason:
+      type: string
+    status:
+      type: string
+- name: unit.co/stopPayments.list
+  description: 'List the program''s stop payments.'
+  fields:
+    accountId:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/stopPayments.get
+  description: Fetch one stop payment.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    amountCents:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+    stopType:
+      type: string
+- name: unit.co/stopPayments.create
+  description: 'Create a stop payment on a check number or on ACH debits. The new record is tagged with the account owner''s program. `status` is the account''s status; `amount` is the check amount or the ACH minimum, or 0.'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    amountCents:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+    stopType:
+      type: string
+- name: unit.co/stopPayments.disable
+  description: Disable a stop payment, so the check or ACH debit it stopped can go through.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    amountCents:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+    stopType:
+      type: string
 requires:
 - capability: http.get
   filter: host == "api.s.unit.sh"
@@ -801,3 +1092,5 @@ requires:
   filter: host == "api.s.unit.sh"
 - capability: secrets.get
   filter: name == "UNIT_SANDBOX_TOKEN"
+- capability: secrets.get
+  filter: name == "UNIT_ORG_ACCOUNTS"
