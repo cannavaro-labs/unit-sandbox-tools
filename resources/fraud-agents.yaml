@@ -27,6 +27,8 @@ spec:
     "@cannavaro-labs/unit":
       - { capability: http.get, filter: 'host == "api.s.unit.sh"', action: allow }
       - { capability: http.post, filter: 'host == "api.s.unit.sh"', action: allow }
+      - { capability: http.put, filter: 'host == "api.s.unit.sh"', action: allow }
+      - { capability: http.patch, filter: 'host == "api.s.unit.sh"', action: allow }
       - { capability: secrets.get, filter: 'name == "UNIT_SANDBOX_TOKEN"', action: allow }
     main:
       # Reads, Harbor only.
@@ -54,7 +56,8 @@ spec:
       - { capability: unit.co/payments.get, filter: 'program == "harbor"', action: allow }
       # Changes.
       - { capability: unit.co/card.freeze, filter: 'program == "harbor"', action: allow }
-      - { capability: unit.co/account.freeze, filter: 'program == "harbor" and fraudFlag == true', action: allow }
+      # Real Unit fields: freeze for fraud only while one of the account's cards is SuspectedFraud (read live).
+      - { capability: unit.co/account.freeze, filter: 'program == "harbor" and freezeReason == "Fraud" and suspectedFraudCard == true', action: allow }
       - { capability: unit.co/card.unfreeze, filter: 'program == "harbor"', action: ask-human }
       - { capability: unit.co/account.unfreeze, filter: 'program == "harbor"', action: ask-human }
       - { capability: unit.co/authorizationRequest.decline, filter: 'program == "harbor"', action: allow }
@@ -71,6 +74,14 @@ spec:
       - { capability: unit.co/sandbox.receiveAch, action: deny }
       - { capability: unit.co/sandbox.cardPurchase, action: deny }
       - { capability: unit.co/sandbox.cardAuthorization, action: deny }
+      - { capability: unit.co/application.cancel, action: deny }
+      - { capability: unit.co/application.updateBeneficialOwner, action: deny }
+      - { capability: unit.co/applicationDocument.upload, action: deny }
+      - { capability: unit.co/applications.createBusiness, action: deny }
+      - { capability: unit.co/sandbox.applicationApprove, action: deny }
+      - { capability: unit.co/sandbox.applicationDeny, action: deny }
+      - { capability: unit.co/sandbox.documentApprove, action: deny }
+      - { capability: unit.co/sandbox.documentReject, action: deny }
       # Learnings file on the shared volume.
       - { capability: fs.read, filter: 'path glob "/state/*"', action: allow }
       - { capability: fs.stat, filter: 'path == "/state" or path glob "/state/*"', action: allow }
@@ -99,6 +110,8 @@ spec:
       - { capability: http.get, filter: 'host == "api.s.unit.sh"', action: allow }
       # Registration requires every rule the package declares. No change can post: main grants none.
       - { capability: http.post, filter: 'host == "api.s.unit.sh"', action: allow }
+      - { capability: http.put, filter: 'host == "api.s.unit.sh"', action: allow }
+      - { capability: http.patch, filter: 'host == "api.s.unit.sh"', action: allow }
       - { capability: secrets.get, filter: 'name == "UNIT_SANDBOX_TOKEN"', action: allow }
     main:
       - { capability: unit.co/customers.list, filter: 'program == "harbor"', action: allow }
@@ -150,6 +163,8 @@ spec:
     "@cannavaro-labs/unit":
       - { capability: http.get, filter: 'host == "api.s.unit.sh"', action: allow }
       - { capability: http.post, filter: 'host == "api.s.unit.sh"', action: allow }
+      - { capability: http.put, filter: 'host == "api.s.unit.sh"', action: allow }
+      - { capability: http.patch, filter: 'host == "api.s.unit.sh"', action: allow }
       - { capability: secrets.get, filter: 'name == "UNIT_SANDBOX_TOKEN"', action: allow }
     main:
       - { capability: unit.co/applications.createIndividual, action: allow }
@@ -158,6 +173,14 @@ spec:
       - { capability: unit.co/sandbox.receiveAch, action: allow }
       - { capability: unit.co/sandbox.cardPurchase, action: allow }
       - { capability: unit.co/sandbox.cardAuthorization, action: allow }
+      - { capability: unit.co/applications.createBusiness, action: allow }
+      - { capability: unit.co/sandbox.applicationApprove, action: allow }
+      - { capability: unit.co/sandbox.applicationDeny, action: allow }
+      - { capability: unit.co/sandbox.documentApprove, action: allow }
+      - { capability: unit.co/sandbox.documentReject, action: allow }
+      - { capability: unit.co/applications.list, action: allow }
+      - { capability: unit.co/applications.get, action: allow }
+      - { capability: unit.co/applicationDocuments.list, action: allow }
       - { capability: unit.co/customers.list, action: allow }
       - { capability: unit.co/customers.get, action: allow }
       - { capability: unit.co/accounts.list, action: allow }
