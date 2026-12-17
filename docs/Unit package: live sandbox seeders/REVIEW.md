@@ -98,3 +98,40 @@ Commit ids are those on the rebased branch.
 - I also ran the new seeders against a fake Unit: `markCardSuspectedFraud` sends `POST sandbox/cards/{id}/fraud` with no body; `setInterchange(…, 0.0121)` sends `interchangeEnrichment` with `interchange: 121` and an `account` relationship of type `depositAccount`, `1.5` sends 15000, and `check()` gets the interchange in dollars; `seedDuplicateApplicationPair` creates two applications with the same email, distinct ids, program `unit`, the intended SSNs, and the records pass `isDuplicateApplication` both ways.
 - `capabilities.yaml` against the `@capability` lines: 62 of 62, same names and fields, none duplicated.
 - Nothing was run against the live sandbox. `LIVE_BOARD_TOKEN` is not set in this session, so the live board was not updated.
+
+## Final check 2026-12-17
+
+**Verdict: READY** (the earlier NOT READY reasons are gone: the duplicates are removed and the card fraud call is documented). No code change in this pass.
+
+### Checks asked for
+
+- **None of PR 4's four sandbox application and document functions is defined again.** `approveSandboxApplication`, `denySandboxApplication`, `approveSandboxDocument` and `rejectSandboxDocument` each have exactly one definition, in `applications.ts`; `DocumentRejectInput` exists once in `types.ts`; their four capabilities (`sandbox.applicationApprove`, `.applicationDeny`, `.documentApprove`, `.documentReject`) appear once in `capabilities.yaml`. This branch's `applications.ts` is byte-identical to PR 4's.
+- **Interchange is dollars:** `setInterchange(accountId, transactionId, interchange)` takes dollars, converts exactly to hundredths of a cent (`0.0121` to 121, `1.5` to 15000; no float drift; anything not a whole number of hundredths is refused), and the `check()` fact `interchange` is in dollars. It matches PR 3's reads.
+
+### Tests run
+
+How I ran it (there is no `submilli` command in this session):
+
+- `tsc --strict` (TypeScript 6.0) against stub `submilli:*` module declarations (`get`, `post`, `put`, `patch`, secrets, security, url, test), and every test file in Node with stub runtime modules. The stubs have no secret and make no request, so the tests stop where the real ones do. Two behaviours of the real runtime are copied or skipped in Node: JSON keys are written sorted (copied; the base `ownedTags` test relies on it) and `JSON.parse` is checked against declared types (cannot be copied: the one base-test line that expects `TypeError` from `parseResource` is skipped in my run, and it also fails on plain `main`).
+- A script that reads `capabilities.yaml` and every `@capability` line, and checks names, fields and duplicate exports.
+
+- **This branch alone on `main`** (it contains PR 4's commits, so it stands on `main` + PR 4 + this): type-check clean; `applications`, `lib` and `seed` tests pass; `capabilities.yaml` 62 entries = 62 `@capability` lines, no duplicates, no name exported twice.
+- **In the scratch merge (order 1, 4, 3, 2):** merged last. Final tree: type-check clean, all five test files pass (`applications`, `lib`, `payments-review`, `revenue`, `seed`), 83 capabilities, none duplicated, the PR 3 harness passes.
+
+### Rebase and merge notes
+
+- **Conflicted after PR 1, 4 and 3, trivially:** only `capabilities.yaml` and `lib.ts` (end-of-file appends). `README.md`, `types.ts` and `docs/readme.md` merged on their own because this branch is already rebased on PR 4, and there is no duplicate code to remove.
+- `lib.ts`: keep both; restore the closing `} from "./types";` after the PR 3 export block (the shared closing line sits after the second block). `capabilities.yaml`: merge by entry.
+- If PR 4 merges first, the PR 4 commits drop out of this PR. I did not rebase or force-push this branch.
+
+### Still open (none block the merge)
+
+- UNVERIFIED on the live sandbox: the card reading `SuspectedFraud` after the fraud call, the response shapes of the fraud and interchange calls, whether a seeded check over $25,000 asks for extra verification, the `wirePayment` relationship type, and the read paths `check-payments/{id}`, `payments/{id}`, `received-payments/{id}`. I could not re-check the docs (unit.co is blocked here), so "the card fraud call is documented" is the author's statement, not re-verified by me.
+- No check deposit and no outgoing wire can be created by this package; the seed order's step 17 and `transmitSandboxWire` need an id made another way. Run the seed order once: the simulations take no idempotency key.
+
+### What I could not run
+
+- `submilli build check --deny-warnings` and `submilli build test`: there is no `submilli` command here.
+- Whether the real build accepts TypeScript forms the base code does not use (`unknown`, `object`, object spread, `as unknown as`, and for the applications code `put` and `patch` from `submilli:http`).
+- Nothing was run against the live sandbox (and unit.co is blocked from this session, so the docs were not re-read; only what is already in the repo and the earlier review was used).
+- The live board was not updated: `LIVE_BOARD_TOKEN` is not set in this session.
