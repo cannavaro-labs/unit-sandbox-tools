@@ -86,3 +86,32 @@ How I ran it (there is no `submilli` command in this session):
 - Whether the real build accepts TypeScript forms the base code does not use (`unknown`, `object`, object spread, `as unknown as`, and for the applications code `put` and `patch` from `submilli:http`).
 - Nothing was run against the live sandbox (and unit.co is blocked from this session, so the docs were not re-read; only what is already in the repo and the earlier review was used).
 - The live board was not updated: `LIVE_BOARD_TOKEN` is not set in this session.
+
+## Branch update for merge 2026-12-17
+
+Merge-prep session. `main` now has PR 1 (merge commit 76740a6). I merged `origin/main` into this branch with a plain `git merge` (no rebase, no force push). Merge commit 9369c44. The owner still merges the PR on GitHub; nothing was merged into `main`.
+
+### What conflicted
+
+- `packages/unit/capabilities.yaml`, `packages/unit/src/lib.ts`, `packages/unit/src/types.ts`: end-of-file append collisions with PR 1. `README.md` and `docs/readme.md` merged on their own.
+
+### How it was resolved (keep both sides)
+
+- `capabilities.yaml`: merged by entry name, not by chunk. 49 entries here + 51 on `main` = 63 (37 are common). Two entries exist on both sides (`unit.co/account.close`, `unit.co/account.freeze`); `main`'s copy equals the merge base, only this PR added `freezeReason` and `suspectedFraudCard`, so this branch's copy was kept. `requires:` has each need once: `http.get`, `http.post`, `http.put`, `http.patch`, `secrets.get UNIT_SANDBOX_TOKEN`.
+- `lib.ts`: both export blocks kept; each keeps its own closing `} from "./types";` line.
+- `types.ts`: both blocks kept, with the `// ----` rule restored before PR 1's block.
+- `README.md` says "All five are required": correct for this tree (four `http.*` plus one secret).
+
+### Checks run on the merged tree (merge commit 9369c44)
+
+- `tsc --strict` (TypeScript 6.0.2) against stub `submilli:*` modules (get, post, put, patch, secrets, security, url, test), whole package including all tests: clean.
+- Node tests with stub runtime: `applications.test.ts`, `lib.test.ts`, `payments-review.test.ts`: all pass.
+- `capabilities.yaml` vs `@capability` lines: 63 of 63, same names and fields, no duplicate entries, no duplicate `requires`; no function or type name defined or re-exported twice.
+- No conflict markers left (`git diff --check` clean).
+
+### What could not be run
+
+- `submilli build check --deny-warnings` and `submilli build test`: there is no `submilli` command here. Same open risks as above (`put`/`patch` exported by `submilli:http`, `unknown`/`object`/`as unknown as` accepted).
+- One base-test line is skipped in Node: `expectException(..., "TypeError")` for `parseResource` needs the real runtime's typed `JSON.parse` (it also fails on plain `main`).
+- Nothing ran against the live sandbox. unit.co was not fetched.
+- The live board was not updated: `LIVE_BOARD_TOKEN` is not set in this session.
