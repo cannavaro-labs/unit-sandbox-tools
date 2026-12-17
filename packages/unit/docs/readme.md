@@ -417,3 +417,84 @@ function main(): string {
 - `rejectSandboxDocument(applicationId, documentId, { reason?, reasonText? })`: Rejects an application document.
 
 <!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.markCardFraud" -->
+
+- `markCardSuspectedFraud`: Mark a card as suspected fraud.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.setInterchange" -->
+
+- `setInterchange`: Set the interchange of a card transaction (PurchaseTransaction, AtmTransaction or CardTransaction).
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.checkDepositApprove" -->
+
+- `approveSandboxCheckDeposit`: Approve a check deposit in `PendingReview`; it becomes `Pending`..
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.checkDepositTransmit" -->
+
+- `transmitSandboxCheckDeposit`: Transmit a `Pending` check deposit to the network; it becomes `Clearing`..
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.checkDepositClear" -->
+
+- `clearSandboxCheckDeposit`: Clear a `Clearing` check deposit at once; it becomes `Sent` and a transaction posts..
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.checkDepositReturn" -->
+
+- `returnSandboxCheckDeposit`: Return a `Sent` check deposit, for testing..
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.checkPaymentCreate" -->
+
+- `createSandboxCheckPayment`: Simulate the creation of a check payment on a deposit account.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.checkPaymentAdvance" -->
+
+- `advanceSandboxCheckPayment`: Move a check payment along: mail, InLocalArea, InProduction, ReRoute, deliver or returnToSender.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.wireReceive" -->
+
+- `receiveSandboxWire`: Simulate an incoming wire.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.wireTransmit" -->
+
+- `transmitSandboxWire`: Transmit a `Pending` outgoing wire; it becomes `Sent`.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.receivedAchCreate" -->
+
+- `createSandboxReceivedAch`: Create a received ACH payment and leave it `Pending`, so it can be returned or stopped before it completes (unlike `receiveSandboxAch`, which completes it).
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.receivedAchComplete" -->
+
+- `completeSandboxReceivedAch`: Complete a `Pending` or `Advanced` received payment..
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.markCardFraud" -->
+
+Check deposit, wire and received-payment steps need the record in the status Unit requires
+(for example `Clearing` before clear); the function says so and sends nothing otherwise.
+`applicationInputFor(outcome, person)` returns an application input with Unit's reserved SSN,
+for `createIndividualApplication`. Sandbox only; every shape not in Unit's docs is UNVERIFIED.
+
+<!-- submilli:endif -->

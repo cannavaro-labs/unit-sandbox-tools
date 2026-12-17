@@ -14,7 +14,13 @@ Branch `claude/unit-gap7-seeders`. Nothing here has run against the live sandbox
 
 ## Not verified / not found in docs
 
-(filled in as research completes)
+Source: owner's docs digest (unit.co simulation pages); unit.co itself was unreachable. Tests written, not run (no submilli CLI).
+
+- Check payments over $25,000 and additional verification `Required`: not in the digest. UNVERIFIED.
+- `documentReject` body fields, `applicationApprove`/`applicationDeny` bodies, `interchangeEnrichment` data type, `wirePayment` relationship type: UNVERIFIED.
+- Read paths `check-payments/{id}`, `payments/{id}`, `received-payments/{id}`: not in the digest. UNVERIFIED.
+- No public call creates a check deposit or an outgoing wire in the digest; not built.
+- Seeders for approving or rejecting wires/check deposits do not exist in Unit's API; only the sandbox steps above.
 
 ## Outbox
 
