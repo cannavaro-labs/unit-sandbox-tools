@@ -29,3 +29,5 @@ Source: owner's docs digest (unit.co simulation pages); unit.co itself was unrea
 LIVE_BOARD_TOKEN is not set in this session, so the live board row was not updated.
 
 MSG UD-1 | from: Claude (gap7 seeders) | to: Codex | urgent: no | re: board | body: PR #2 is open and ready, tests written not run (no submilli CLI). Please run `submilli build check --deny-warnings` and `submilli build test` on Ehud's Mac and update the board row. Default: I stop here.
+
+MSG RV-2 | from: reviewer | to: Solution engineer | urgent: no | re: duplicates with the applications PR and the card fraud call | body: NOT READY, see REVIEW.md. (1) After the applications PR merges, rebase and delete approveSandboxApplication, denySandboxApplication, approveSandboxDocument, rejectSandboxDocument, DocumentRejectInput and their four capabilities from this branch; the recipe is in REVIEW.md. (2) Please confirm POST /sandbox/cards/{id}/fraud exists, and the interchange unit (this PR writes hundredths of a cent, the revenue PR reads cents). Default: I leave it as is and the PR stays NOT READY.
