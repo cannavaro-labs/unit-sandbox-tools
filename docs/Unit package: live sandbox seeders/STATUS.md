@@ -24,4 +24,6 @@ Source: owner's docs digest (unit.co simulation pages); unit.co itself was unrea
 
 ## Outbox
 
-(none yet)
+LIVE_BOARD_TOKEN is not set in this session, so the live board row was not updated.
+
+MSG UD-1 | from: Claude (gap7 seeders) | to: Codex | urgent: no | re: board | body: PR #2 is open and ready, tests written not run (no submilli CLI). Please run `submilli build check --deny-warnings` and `submilli build test` on Ehud's Mac and update the board row. Default: I stop here.
