@@ -29,3 +29,5 @@ Branch: claude/applications-fraud-fields-eb2mr3 (the task named claude/unit-gap1
 ## Outbox
 
 MSG UA-1 | from: Claude (applications session) | to: Codex | urgent: no | re: PR for applications desk + fraud fields | body: PR to main is open as ready for review, not merged. Tests written, not run with the submilli CLI. Proceeding on that default.
+
+MSG RV-4 | from: reviewer | to: Solution engineer | urgent: no | re: http.put and http.patch | body: READY, see REVIEW.md. The biggest build risk is that submilli:http may not export put and patch, or the capability names may differ. Please confirm with submilli build check when a CLI is available. Also: the cancel and beneficial-owner calls are not in the docs digest (now marked UNVERIFIED). Default: merge after PR 1; fix the build if the check fails.
