@@ -135,3 +135,33 @@ How I ran it (there is no `submilli` command in this session):
 - Whether the real build accepts TypeScript forms the base code does not use (`unknown`, `object`, object spread, `as unknown as`, and for the applications code `put` and `patch` from `submilli:http`).
 - Nothing was run against the live sandbox (and unit.co is blocked from this session, so the docs were not re-read; only what is already in the repo and the earlier review was used).
 - The live board was not updated: `LIVE_BOARD_TOKEN` is not set in this session.
+
+## Branch update for merge 2026-12-17
+
+Merge-prep session. This branch now contains the updated PR 3 branch, which contains the updated PR 4 branch, which contains `main` with PR 1. I merged `origin/claude/unit-gap9-revenue` (head 0044423) into it with a plain `git merge` (no rebase, no force push). Merge commit 7320f28. The owner still merges the PR on GitHub; nothing was merged into `main`. This tree is main + PR 4 + PR 3 + PR 2. After the owner merges PR 4 and PR 3, this PR merges cleanly (their commits drop out).
+
+### What conflicted
+
+- `packages/unit/capabilities.yaml`, `src/lib.ts`, `src/types.ts`. `README.md` (policy sentence: "All six are required", taken from PR 3 with no conflict), `docs/readme.md` and the resources merged on their own.
+
+### How it was resolved (keep both sides)
+
+- `capabilities.yaml`: merged by entry name. 62 entries here + 70 from PR 3's branch = 83 (49 common). Every entry of both sides is present and byte-identical in the result (checked by script); the two sides never differed on an entry that both had. `requires:` has each need once: `http.get`, `http.post`, `http.put`, `http.patch`, `secrets.get UNIT_SANDBOX_TOKEN`, `secrets.get UNIT_ORG_ACCOUNTS`.
+- `lib.ts`, `types.ts`: both blocks kept (each already closed on its own side here); files end cleanly.
+- `applications.ts` is byte-identical to PR 4's.
+
+### Checks run on the merged tree (merge commit 7320f28)
+
+- `tsc --strict` (TypeScript 6.0.2) against stub `submilli:*` modules, whole package including all tests: clean.
+- Node tests with stub runtime: `applications`, `lib`, `payments-review`, `revenue`, `seed`: all pass.
+- PR 3's harness `harness/run.sh` (39 fake-Unit/fake-policy checks): passes on this tree.
+- `capabilities.yaml` vs `@capability` lines: 83 of 83, same names and fields, no duplicate entries or `requires`; no function or type name defined or re-exported twice.
+- Rehearsal, local and never pushed: from `origin/main`, merged PR 4's branch, then PR 3's branch, then this branch, each a clean merge with no conflict; the final tree equals this branch's tree.
+- No conflict markers left (`git diff --check` clean).
+
+### What could not be run
+
+- `submilli build check --deny-warnings` and `submilli build test`: no `submilli` command here. Open risks unchanged (`put`/`patch` in `submilli:http`; `unknown`/`object`/`as unknown as` accepted).
+- Two Node-only stand-ins: the base-test line `expectException(..., "TypeError")` on `parseResource` is skipped (needs the real runtime's typed `JSON.parse`; fails on plain `main` too), and `Temporal.Now.plainDateISO` is stubbed (`createSandboxReceivedAch` reads the runtime's `Temporal`).
+- Nothing ran against the live sandbox; unit.co was not fetched.
+- The live board was not updated: `LIVE_BOARD_TOKEN` is not set in this session.
