@@ -3,6 +3,8 @@ declare module "submilli:http" {
     export interface Response { ok: boolean; status: number; statusText: string; body: string; }
     export function get(url: string, headers?: Map<string, string>): Response;
     export function post(url: string, body?: string, headers?: Map<string, string>): Response;
+    export function put(url: string, body?: string, headers?: Map<string, string>): Response;
+    export function patch(url: string, body?: string, headers?: Map<string, string>): Response;
 }
 declare module "submilli:secrets" {
     const secrets: { get(name: string): string | undefined };

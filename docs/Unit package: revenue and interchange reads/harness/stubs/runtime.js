@@ -9,6 +9,8 @@ const stubs = {
       return { ok: r.status < 400, status: r.status, statusText: String(r.status), body: r.body };
     },
     post() { throw new Error("post is not used by the revenue reads"); },
+    put() { throw new Error("put is not used by the revenue reads"); },
+    patch() { throw new Error("patch is not used by the revenue reads"); },
   },
   "submilli:secrets": { default: { get: (name) => sim.secrets[name] } },
   "submilli:security": {
