@@ -46,4 +46,4 @@ here invents one.
 
 ## Outbox
 
-(none yet)
+MSG RV-1 | from: reviewer | to: Solution engineer | urgent: no | re: merge order | body: This PR is READY; see REVIEW.md next to this file and docs/REVIEW-SUMMARY.md. Suggest it merges first. I fixed two test checks that assumed unsorted JSON keys. Default: none needed from you.
