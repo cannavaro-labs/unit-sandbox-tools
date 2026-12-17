@@ -44,6 +44,7 @@ import {
     programTagOf,
     requireId,
     requireProgram,
+    Relationships,
     Resource,
     soleCustomerId,
     statusOf,
@@ -76,13 +77,13 @@ const MICRO = 1000000;
 // Wire shapes this file reads on top of src/internal.ts.
 // ---------------------------------------------------------------------------
 
-interface MerchantWire {
+export interface MerchantWire {
     name?: string | null;
     type?: number | null;
     category?: string | null;
 }
 
-interface RevenueAttributes {
+export interface RevenueAttributes {
     createdAt?: string | null;
     name?: string | null;
     status?: string | null;
@@ -99,10 +100,19 @@ interface RevenueAttributes {
     interestTerms?: Record<string, string | number | boolean | null> | null;
 }
 
-interface RevenueResource {
+export interface RevenueResource {
     id: string;
     type: string;
     attributes?: RevenueAttributes | null;
+    relationships?: Relationships | null;
+}
+
+interface InterestTotalResource {
+    attributes?: Record<string, string | number | boolean | null> | null;
+}
+
+interface InterestTotalDocument {
+    data: InterestTotalResource;
 }
 
 interface RevenueDocument {
@@ -432,8 +442,8 @@ export function interestQuery(period: InterestPeriod): string {
  * @throws Error when the body has no single numeric attribute.
  */
 export function parseInterestTotal(body: string): number {
-    const document = JSON.parse(body) as { data: { attributes?: Record<string, unknown> | null } };
-    const attributes = document.data.attributes ?? {};
+    const document = JSON.parse(body) as InterestTotalDocument;
+    const attributes: Record<string, string | number | boolean | null> = document.data.attributes ?? {};
     let found: number | null = null;
     let count = 0;
     for (const key of Object.keys(attributes)) {
@@ -618,8 +628,8 @@ function requireTime(value: string, name: string): void {
     }
 }
 
-function toRevenueAccount(r: Resource, accountKind: string, program: string): RevenueAccount {
-    const a = (r as unknown as RevenueResource).attributes;
+function toRevenueAccount(r: RevenueResource, accountKind: string, program: string): RevenueAccount {
+    const a = r.attributes;
     return {
         id: r.id,
         type: r.type,
@@ -685,7 +695,7 @@ function readTransactions(
     const records = (JSON.parse(read("transactions?" + encodeQuery(query))) as RevenueListDocument).data;
     const items: RevenueTransaction[] = [];
     for (const record of records) {
-        if (accountIdOf(record as unknown as Resource) === id) {
+        if (accountIdOf(record) === id) {
             items.push(toRevenueTransaction(record, id, accountKind, program, table));
         }
     }

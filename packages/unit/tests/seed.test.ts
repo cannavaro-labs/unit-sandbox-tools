@@ -116,23 +116,21 @@ function main(): void {
     expectException(() => { seedDuplicateApplicationPair(noProgram); }, "RangeError");
 
     label("without the secret every seeder stops before any request");
-    const calls: Array<() => void> = [
-        () => { markCardSuspectedFraud("301"); },
-        () => { setInterchange("201", "401", 0.0121); },
-        () => { seedDuplicateApplicationPair(PERSON); },
-        () => { approveSandboxCheckDeposit("601"); },
-        () => { transmitSandboxCheckDeposit("601"); },
-        () => { clearSandboxCheckDeposit("601"); },
-        () => { returnSandboxCheckDeposit("601"); },
-        () => { createSandboxCheckPayment("201", { amountCents: 2600000 }); },
-        () => { advanceSandboxCheckPayment("1001", "mail"); },
-        () => { receiveSandboxWire("201", { amountCents: 500000 }); },
-        () => { transmitSandboxWire("701"); },
-        () => { createSandboxReceivedAch("201", { amountCents: 12500 }); },
-        () => { completeSandboxReceivedAch("801"); },
-    ];
-    for (const call of calls) {
-        const error = expectException(call);
-        assert(error.message.includes("UNIT_SANDBOX_TOKEN"), "says which secret is missing");
-    }
+    requireTokenError(expectException(() => { markCardSuspectedFraud("301"); }));
+    requireTokenError(expectException(() => { setInterchange("201", "401", 0.0121); }));
+    requireTokenError(expectException(() => { seedDuplicateApplicationPair(PERSON); }));
+    requireTokenError(expectException(() => { approveSandboxCheckDeposit("601"); }));
+    requireTokenError(expectException(() => { transmitSandboxCheckDeposit("601"); }));
+    requireTokenError(expectException(() => { clearSandboxCheckDeposit("601"); }));
+    requireTokenError(expectException(() => { returnSandboxCheckDeposit("601"); }));
+    requireTokenError(expectException(() => { createSandboxCheckPayment("201", { amountCents: 2600000 }); }));
+    requireTokenError(expectException(() => { advanceSandboxCheckPayment("1001", "mail"); }));
+    requireTokenError(expectException(() => { receiveSandboxWire("201", { amountCents: 500000 }); }));
+    requireTokenError(expectException(() => { transmitSandboxWire("701"); }));
+    requireTokenError(expectException(() => { createSandboxReceivedAch("201", { amountCents: 12500 }); }));
+    requireTokenError(expectException(() => { completeSandboxReceivedAch("801"); }));
+}
+
+function requireTokenError(error: Error): void {
+    assert(error.message.includes("UNIT_SANDBOX_TOKEN"), "says which secret is missing");
 }

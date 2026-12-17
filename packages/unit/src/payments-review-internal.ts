@@ -50,13 +50,23 @@ export interface ReviewResource {
     relationships?: ReviewRelationships | null;
 }
 
+/** A single-resource response carrying this file's extra fields. */
+export interface ReviewDocument {
+    data: ReviewResource;
+}
+
+/** A list response carrying this file's extra fields. */
+export interface ReviewListDocument {
+    data: ReviewResource[];
+}
+
 /**
  * Parse a single-resource body, keeping this file's extra fields.
  * @param body The response body.
  * @returns The resource.
  */
 export function parseReview(body: string): ReviewResource {
-    return (JSON.parse(body) as { data: ReviewResource }).data;
+    return (JSON.parse(body) as ReviewDocument).data;
 }
 
 /**
@@ -65,7 +75,7 @@ export function parseReview(body: string): ReviewResource {
  * @returns The resources.
  */
 export function parseReviewList(body: string): ReviewResource[] {
-    return (JSON.parse(body) as { data: ReviewResource[] }).data;
+    return (JSON.parse(body) as ReviewListDocument).data;
 }
 
 // ---------------------------------------------------------------------------
@@ -288,17 +298,18 @@ export function returnCheckPaymentBody(reason: string): string {
  * The body that returns a received ACH payment.
  * @param reason A validated return reason.
  * @param accountId The deposit account of the received payment.
- * @param accountType The account resource type.
+ * @param accountType The account resource type; "depositAccount" when omitted.
  * @returns The JSON document.
  */
-export function returnAchBody(reason: string, accountId: string, accountType = "depositAccount"): string {
+export function returnAchBody(reason: string, accountId: string, accountType?: string): string {
+    const resourceType = accountType ?? "depositAccount";
     // Shape from Unit's "Return" doc for received ACH: data type `returnAch`, attribute
     // `reason`, relationship `account` (the customer's deposit account).
     return JSON.stringify({
         data: {
             type: "returnAch",
             attributes: { reason },
-            relationships: { account: { data: { type: accountType, id: accountId } } },
+            relationships: { account: { data: { type: resourceType, id: accountId } } },
         },
     });
 }

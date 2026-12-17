@@ -39,6 +39,7 @@ import {
     Resource,
     soleCustomerId,
     statusOf,
+    tagsOf,
 } from "./internal";
 import {
     ApplicationOutcome,
@@ -153,7 +154,7 @@ export function markCardSuspectedFraud(cardId: string): SeedResult {
         accountId: accountIdOf(card),
         cardId: id,
         status: statusOf(card),
-        fraudFlag: card.attributes?.tags?.["fraudCase"] === "open",
+        fraudFlag: (tagsOf(card)["fraudCase"] ?? "") === "open",
     });
     write(`sandbox/cards/${id}/fraud`, undefined);
     return result(fetchRecord("cards/", id), program);
@@ -170,14 +171,14 @@ export function markCardSuspectedFraud(cardId: string): SeedResult {
  */
 export function interchangeHundredthsOfCent(dollarsValue: number): number {
     const text = typeof dollarsValue === "number" && Number.isFinite(dollarsValue) ? String(dollarsValue) : "";
-    const match = /^(\d+)(?:\.(\d{1,4}))?$/.exec(text);
-    if (match === null) {
+    if (!/^\d+(\.\d{1,4})?$/.test(text)) {
         throw new RangeError(
             "interchange must be a positive amount in dollars with at most 4 decimals (a whole number of hundredths of a cent)",
         );
     }
-    const whole = Number(match[1]);
-    const fraction = Number((match[2] ?? "").padEnd(4, "0"));
+    const dot = text.indexOf(".");
+    const whole = Number(dot === -1 ? text : text.slice(0, dot));
+    const fraction = Number((dot === -1 ? "" : text.slice(dot + 1)).padEnd(4, "0"));
     const hundredths = whole * 10000 + fraction;
     if (!Number.isSafeInteger(hundredths) || hundredths <= 0) {
         throw new RangeError("interchange must be a positive amount in dollars that fits a whole number of hundredths of a cent");
@@ -321,7 +322,7 @@ export function advanceSandboxCheckPayment(checkPaymentId: string, step: CheckPa
     }
     const record = fetchRecord("check-payments/", id);
     const program = ownerProgram(record);
-    check("unit.co/sandbox.checkPaymentAdvance", moneyFacts(record, program));
+    checkMoney("unit.co/sandbox.checkPaymentAdvance", record, program);
     write(`sandbox/check-payments/${id}/${step}`, undefined);
     return result(fetchRecord("check-payments/", id), program);
 }
@@ -369,7 +370,7 @@ export function transmitSandboxWire(paymentId: string): SeedResult {
     const id = requireId(paymentId, "paymentId");
     const record = fetchRecord("payments/", id);
     const program = ownerProgram(record);
-    check("unit.co/sandbox.wireTransmit", moneyFacts(record, program));
+    checkMoney("unit.co/sandbox.wireTransmit", record, program);
     requireStatusIn(record, ["Pending"], "wire payment");
     const body = JSON.stringify({
         data: {
@@ -425,7 +426,7 @@ export function completeSandboxReceivedAch(receivedPaymentId: string): SeedResul
     const id = requireId(receivedPaymentId, "receivedPaymentId");
     const record = fetchRecord("received-payments/", id);
     const program = ownerProgram(record);
-    check("unit.co/sandbox.receivedAchComplete", moneyFacts(record, program));
+    checkMoney("unit.co/sandbox.receivedAchComplete", record, program);
     requireStatusIn(record, ["Pending", "Advanced"], "received payment");
     return result(parseResource(write(`sandbox/received-payments/${id}/complete`, undefined)), program);
 }
@@ -451,32 +452,26 @@ function checkDepositStep(
     const id = requireId(checkDepositId, "checkDepositId");
     const record = fetchRecord("check-deposits/", id);
     const program = ownerProgram(record);
-    check(capability, moneyFacts(record, program));
+    checkMoney(capability, record, program);
     requireStatusIn(record, [requiredStatus], "check deposit");
     write(`sandbox/check-deposits/${id}/${action}`, undefined);
     return result(fetchRecord("check-deposits/", id), program);
 }
 
 /**
- * The facts of a money record, all read from the live record.
+ * Ask the policy about a money record, with facts read from the live record.
+ * @param capability The capability name.
  * @param record A check deposit, check payment, payment or received payment.
  * @param program The owner program.
- * @returns The check facts.
  */
-function moneyFacts(record: Resource, program: string): {
-    program: string;
-    customerId: string;
-    accountId: string;
-    status: string;
-    amount: number;
-} {
-    return {
+function checkMoney(capability: string, record: Resource, program: string): void {
+    check(capability, {
         program,
         customerId: soleCustomerId(customerIdsOf(record)),
         accountId: accountIdOf(record),
         status: statusOf(record),
         amount: dollars(requireAmount(record)),
-    };
+    });
 }
 
 /**

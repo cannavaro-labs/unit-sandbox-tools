@@ -106,8 +106,8 @@ export interface AppAttributes {
     soleProprietorship?: boolean | null;
     message?: string | null;
     contact?: AppContact | null;
-    evaluationFlags?: object | null;
-    decisionReasonCodes?: object | null;
+    evaluationFlags?: unknown;
+    decisionReasonCodes?: unknown;
     documentType?: string | null;
     reason?: string | null;
     reasonCode?: string | null;
@@ -168,7 +168,11 @@ export function parseApplications(body: string): AppResource[] {
  * @returns The program, or "".
  */
 export function applicationProgram(resource: AppResource): string {
-    return resource.attributes?.tags?.["program"] ?? "";
+    const tags = resource.attributes?.tags;
+    if (tags === null || tags === undefined) {
+        return "";
+    }
+    return tags["program"] ?? "";
 }
 
 /**
@@ -284,6 +288,9 @@ export function toApplicationRecord(r: AppResource, included: AppResource[] | nu
     for (const doc of documentResources(included)) {
         documents.push(toApplicationDocument(doc, r.id));
     }
+    // Explicit falsy test on an `unknown` JSON value: undefined, null, false, 0 and "" read as "not returned".
+    const flags = a?.evaluationFlags;
+    const codes = a?.decisionReasonCodes;
     return {
         id: r.id,
         type: r.type,
@@ -293,8 +300,8 @@ export function toApplicationRecord(r: AppResource, included: AppResource[] | nu
         customerId: r.relationships?.customer?.data?.id ?? "",
         createdAt: a?.createdAt ?? "",
         message: a?.message ?? "",
-        evaluationFlags: a?.evaluationFlags ? JSON.stringify(a.evaluationFlags) : "",
-        decisionReasonCodes: a?.decisionReasonCodes ? JSON.stringify(a.decisionReasonCodes) : "",
+        evaluationFlags: flags !== undefined && flags !== null && flags !== false && flags !== 0 && flags !== "" ? JSON.stringify(flags) : "",
+        decisionReasonCodes: codes !== undefined && codes !== null && codes !== false && codes !== 0 && codes !== "" ? JSON.stringify(codes) : "",
         documents,
         tags: a?.tags ?? {},
     };
