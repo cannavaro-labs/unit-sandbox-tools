@@ -14,7 +14,9 @@ import { check } from "submilli:security";
 import {
     accountActionType,
     accountFraudFlag,
+    accountFreezeReason,
     accountIdOf,
+    anySuspectedFraudCard,
     apiErrorMessage,
     cardIdOf,
     commonProgram,
@@ -236,7 +238,8 @@ export function getAccountLimits(accountId: string): AccountLimits {
  * @param accountId Unit account id.
  * @param input Reason ("Fraud" or "Other") and, for "Other", an explanation.
  * @returns The account after the freeze.
- * @capability unit.co/account.freeze { program: string, customerId: string, accountId: string, status: string, reason: string, fraudFlag: boolean }
+ * `freezeReason` is the reason requested; `suspectedFraudCard` is read live from the account's cards.
+ * @capability unit.co/account.freeze { program: string, customerId: string, accountId: string, status: string, reason: string, freezeReason: string, suspectedFraudCard: boolean, fraudFlag: boolean }
  */
 export function freezeAccount(accountId: string, input: AccountFreezeInput): Account {
     const id = requireId(accountId, "accountId");
@@ -247,7 +250,18 @@ export function freezeAccount(accountId: string, input: AccountFreezeInput): Acc
     const status = statusOf(record);
     const reason = freeze.reason;
     const fraudFlag = accountFraudFlag(record);
-    check("unit.co/account.freeze", { program, customerId, accountId: id, status, reason, fraudFlag });
+    const freezeReason = reason;
+    const suspectedFraudCard = hasSuspectedFraudCard(id);
+    check("unit.co/account.freeze", {
+        program,
+        customerId,
+        accountId: id,
+        status,
+        reason,
+        freezeReason,
+        suspectedFraudCard,
+        fraudFlag,
+    });
 
     const body = JSON.stringify({
         data: {
@@ -280,7 +294,9 @@ export function unfreezeAccount(accountId: string): Account {
  * @param accountId Unit account id.
  * @param input Reason ("ByCustomer" or "Fraud") and, for "Fraud", the fraud reason.
  * @returns The closed account.
- * @capability unit.co/account.close { program: string, customerId: string, accountId: string, status: string, reason: string, fraudReason: string, fraudFlag: boolean }
+ * `freezeReason` is the account's real Unit freezeReason ("" when not frozen); `suspectedFraudCard`
+ * is read live from the account's cards.
+ * @capability unit.co/account.close { program: string, customerId: string, accountId: string, status: string, reason: string, fraudReason: string, freezeReason: string, suspectedFraudCard: boolean, fraudFlag: boolean }
  */
 export function closeAccount(accountId: string, input: AccountCloseInput): Account {
     const id = requireId(accountId, "accountId");
@@ -292,7 +308,19 @@ export function closeAccount(accountId: string, input: AccountCloseInput): Accou
     const reason = close.reason;
     const fraudReason = close.fraudReason ?? "";
     const fraudFlag = accountFraudFlag(record);
-    check("unit.co/account.close", { program, customerId, accountId: id, status, reason, fraudReason, fraudFlag });
+    const freezeReason = accountFreezeReason(record);
+    const suspectedFraudCard = hasSuspectedFraudCard(id);
+    check("unit.co/account.close", {
+        program,
+        customerId,
+        accountId: id,
+        status,
+        reason,
+        fraudReason,
+        freezeReason,
+        suspectedFraudCard,
+        fraudFlag,
+    });
 
     const body = JSON.stringify({
         data: {
@@ -1289,6 +1317,23 @@ function fetchAuthorizationRequest(id: string): Resource {
 }
 
 /**
+ * Whether any card of an account has status SuspectedFraud, read live (first 100 cards).
+ * @param accountId Validated account id.
+ * @returns True when one does.
+ */
+function hasSuspectedFraudCard(accountId: string): boolean {
+    const page = pageRequest(100, 0);
+    const records = parseList(read("cards?" + listQuery(page, { accountId })));
+    const cards: Resource[] = [];
+    for (const record of records) {
+        if (matchesIds(record, "", accountId, "")) {
+            cards.push(record);
+        }
+    }
+    return anySuspectedFraudCard(cards);
+}
+
+/**
  * The amount in cents. A record without one is refused rather than checked as zero.
  * @param record A money record.
  * @returns The amount in cents.
@@ -1384,3 +1429,34 @@ export {
     RevenueTransaction,
     RevenueTransactionOptions,
 } from "./types";
+// Applications desk: operations live in src/applications.ts.
+export {
+    approveSandboxApplication,
+    approveSandboxDocument,
+    cancelApplication,
+    createBusinessApplication,
+    denySandboxApplication,
+    downloadApplicationDocument,
+    getApplication,
+    listApplicationDocuments,
+    listApplications,
+    rejectSandboxDocument,
+    updateBeneficialOwner,
+    uploadApplicationDocument,
+} from "./applications";
+export {
+    ApplicationAddress,
+    ApplicationDocumentDownload,
+    ApplicationDocumentRecord,
+    ApplicationDocumentUpload,
+    ApplicationListOptions,
+    ApplicationPerson,
+    ApplicationPhone,
+    ApplicationRecord,
+    BeneficialOwnerUpdateInput,
+    BusinessApplicationInput,
+    DocumentRejectInput,
+} from "./types";
+// Payment review, cancels, returns and stop payments (src/payments-review.ts).
+export { approveCheckPaymentVerification, cancelCheckDeposit, cancelCheckPayment, cancelWirePayment, createStopPayment, disableStopPayment, getCheckPayment, getReceivedPayment, getStopPayment, listCheckPayments, listReceivedPayments, listStopPayments, returnCheckPayment, returnReceivedAchPayment } from "./payments-review";
+export { AchReturn, CheckPayment, CheckPaymentListOptions, ReceivedAchPayment, ReceivedPaymentListOptions, StopPayment, StopPaymentInput, StopPaymentListOptions } from "./types";

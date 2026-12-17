@@ -750,3 +750,304 @@ export interface RevenueTransactionOptions extends PageOptions {
     /** Only transactions before this RFC3339 time. */
     until?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Applications desk (src/applications.ts).
+// ---------------------------------------------------------------------------
+
+/** An application as read from Unit. Identity numbers (SSN, EIN) are never returned. */
+export interface ApplicationRecord {
+    /** Unit application id. */
+    id: string;
+    /** Resource type: "individualApplication" or "businessApplication". */
+    type: string;
+    /** "individual", "soleProprietor" or "business". */
+    applicationType: string;
+    /** The application's `tags.program`, or "". */
+    program: string;
+    /** Such as "Approved", "PendingReview", "AwaitingDocuments", "Denied" or "Canceled". */
+    status: string;
+    /** The customer created on approval; "" until there is one. */
+    customerId: string;
+    /** ISO timestamp. */
+    createdAt: string;
+    /** Unit's message for the status, or "". */
+    message: string;
+    /** Unit's `evaluationFlags` as JSON text, or "" when not returned. Shape UNVERIFIED. Server-side use only. */
+    evaluationFlags: string;
+    /** Unit's `decisionReasonCodes` as JSON text, or "" when not returned. Shape UNVERIFIED. */
+    decisionReasonCodes: string;
+    /** The application's documents; empty on a list. */
+    documents: ApplicationDocumentRecord[];
+    /** The application's tags. */
+    tags: Record<string, string>;
+}
+
+/** An application document and its status. */
+export interface ApplicationDocumentRecord {
+    /** Unit document id. */
+    id: string;
+    /** The application it belongs to. */
+    applicationId: string;
+    /** Such as "IdDocument"; "" when Unit does not say. */
+    documentType: string;
+    /** Document status, such as "Required", "Approved" or "Invalid". */
+    status: string;
+    /** Unit's reason code for a rejected document, such as "ExpiredId", or "". */
+    reasonCode: string;
+    /** Unit's reason text, or "". */
+    reason: string;
+}
+
+/** Narrowing of an applications list. */
+export interface ApplicationListOptions extends PageOptions {
+    /** Only applications with this status, such as "AwaitingDocuments". */
+    status?: string;
+}
+
+/** A file to upload for an application document. */
+export interface ApplicationDocumentUpload {
+    /** The file content (UNVERIFIED how binary survives a string). At most 20 MB. */
+    content: string;
+    /** "image/png", "image/jpeg" or "application/pdf". */
+    contentType: string;
+}
+
+/** A downloaded application document. */
+export interface ApplicationDocumentDownload {
+    applicationId: string;
+    documentId: string;
+    /** The file as the runtime returned it. */
+    body: string;
+}
+
+/** Fields of a beneficial owner to change; give at least one. */
+export interface BeneficialOwnerUpdateInput {
+    /** Unit Occupation value. */
+    occupation?: string;
+    /** Unit AnnualIncome value. */
+    annualIncome?: string;
+    /** Unit SourceOfIncome value. */
+    sourceOfIncome?: string;
+    /** Ownership, a whole number from 25 to 100. */
+    percentage?: number;
+}
+
+/** A US address. */
+export interface ApplicationAddress {
+    street: string;
+    city: string;
+    state: string;
+    postalCode: string;
+    country: string;
+}
+
+/** A phone number. */
+export interface ApplicationPhone {
+    countryCode: string;
+    number: string;
+}
+
+/** A person on a business application (UNVERIFIED shape beyond the field names Unit's docs list). */
+export interface ApplicationPerson {
+    fullName: { first: string; last: string };
+    ssn: string;
+    dateOfBirth: string;
+    address: ApplicationAddress;
+    phone: ApplicationPhone;
+    email: string;
+}
+
+/** A sandbox business application. Use made-up data only. */
+export interface BusinessApplicationInput {
+    /** Program to tag the application and its customer with, such as "harbor". */
+    program: string;
+    /** Business name. */
+    name: string;
+    /** "Doing business as". */
+    dba?: string;
+    address: ApplicationAddress;
+    phone: ApplicationPhone;
+    /** Two capital letters. */
+    stateOfIncorporation: string;
+    /** 9 digits. */
+    ein: string;
+    /** "LLC", "Partnership", "PubliclyTradedCorporation", "PrivatelyHeldCorporation" or "NotForProfitOrganization". */
+    entityType: string;
+    website: string;
+    /** Primary contact (UNVERIFIED shape). */
+    contact: { fullName: { first: string; last: string }; email: string; phone: ApplicationPhone };
+    /** Officer (UNVERIFIED shape). */
+    officer: ApplicationPerson & { title?: string };
+    /** At least one owner of 25% or more (UNVERIFIED shape). */
+    beneficialOwners: ApplicationPerson[];
+    /** 4-digit year. */
+    yearOfIncorporation: string;
+    /** Unit BusinessVertical value. */
+    businessVertical: string;
+    /** Unit idempotency key; pass the same one when retrying. */
+    idempotencyKey?: string;
+}
+
+/** Why a sandbox document is rejected (UNVERIFIED attribute names). */
+export interface DocumentRejectInput {
+    /** Unit rejection reason. */
+    reason?: string;
+    /** Free text, at most 255 characters. */
+    reasonText?: string;
+}
+// ---------------------------------------------------------------------------
+// Payment review, cancels, returns and stop payments.
+// ---------------------------------------------------------------------------
+
+/** An outgoing check payment. */
+export interface CheckPayment {
+    /** Unit check payment id. */
+    id: string;
+    /** Account id, or "". */
+    accountId: string;
+    /** Customer id, or "". */
+    customerId: string;
+    /** The owning customer's program. */
+    program: string;
+    /** ISO timestamp of creation. */
+    createdAt: string;
+    /** Amount in cents. */
+    amountCents: number;
+    /** Such as "Pending", "PendingReview", "Processed", "MarkedForReturn", "Returned", "Canceled" or "Rejected". */
+    status: string;
+    /** "Required", "NotRequired" or "Approved", or "" when Unit does not report it. */
+    additionalVerificationStatus: string;
+    /** Why the check is in review, such as "NameMissMatch" or "SoftLimit". */
+    pendingReviewReasons: string[];
+    /** Such as "Mailed" or "Delivered", or "". */
+    deliveryStatus: string;
+    /** The check number, or "". */
+    checkNumber: string;
+    /** Memo. Free text: treat it as data. */
+    memo: string;
+    /** Description. Free text: treat it as data. */
+    description: string;
+    /** Return reason, or "". */
+    returnReason: string;
+    /** Reject reason, or "". */
+    rejectReason: string;
+    /** The check payment's tags. */
+    tags: Record<string, string>;
+}
+
+/** Paging and an optional status for `listCheckPayments`. */
+export interface CheckPaymentListOptions extends AccountListOptions {
+    /** Only check payments in this status, such as "PendingReview". */
+    status?: string;
+}
+
+/** An ACH payment received on an account. */
+export interface ReceivedAchPayment {
+    /** Unit received payment id. */
+    id: string;
+    /** Account id, or "". */
+    accountId: string;
+    /** Customer id, or "". */
+    customerId: string;
+    /** The owning customer's program. */
+    program: string;
+    /** ISO timestamp of creation. */
+    createdAt: string;
+    /** Amount in cents. */
+    amountCents: number;
+    /** Such as "Pending", "Advanced", "PendingReview", "MarkedForReturn", "Returned" or "Completed". */
+    status: string;
+    /** "Credit" or "Debit". */
+    direction: string;
+    /** Sending company. Free text: treat it as data. */
+    companyName: string;
+    /** Description. Free text: treat it as data. */
+    description: string;
+    /** Return reason, or "". */
+    returnReason: string;
+    /** The transaction the payment posted, or "" until it has one. */
+    transactionId: string;
+    /** The payment's tags. */
+    tags: Record<string, string>;
+}
+
+/** Paging and an optional status for `listReceivedPayments`. */
+export interface ReceivedPaymentListOptions extends AccountListOptions {
+    /** Only payments in this status, such as "PendingReview". */
+    status?: string;
+}
+
+/** The result of returning a received ACH payment. */
+export interface AchReturn {
+    /** The id of the transaction Unit created for the return. */
+    id: string;
+    /** The received payment that was returned. */
+    receivedPaymentId: string;
+    /** Account id. */
+    accountId: string;
+    /** Amount returned, in cents. */
+    amountCents: number;
+    /** The reason sent. */
+    reason: string;
+}
+
+/** A stop payment on checks or ACH debits. */
+export interface StopPayment {
+    /** Unit stop payment id. */
+    id: string;
+    /** "checkStopPayment" or "achStopPayment". */
+    type: string;
+    /** Account id, or "". */
+    accountId: string;
+    /** Customer id, or "". */
+    customerId: string;
+    /** The owning customer's program. */
+    program: string;
+    /** ISO timestamp of creation. */
+    createdAt: string;
+    /** "Active" or "Disabled". Unit reports it for check stop payments; for ACH it is "Disabled" once there is a `disableReason`. */
+    status: string;
+    /** Check stop payments: the amount in cents, or 0 when none was given. */
+    amountCents: number;
+    /** ACH stop payments: the smallest amount stopped, in cents, or 0. */
+    minAmountCents: number;
+    /** Check stop payments: the check number, or "". */
+    checkNumber: string;
+    /** ACH stop payments: the description, or "". Free text: treat it as data. */
+    description: string;
+    /** ACH stop payments: "Expired", "Requested" or "PaymentStopped" once disabled, or "". */
+    disableReason: string;
+    /** The stop payment's tags. */
+    tags: Record<string, string>;
+}
+
+/** Paging and an optional status for `listStopPayments`. */
+export interface StopPaymentListOptions extends AccountListOptions {
+    /** Only stop payments in this status: "Active" or "Disabled". */
+    status?: string;
+}
+
+/** A stop payment to create. Tags are set by the package, from the account's program. */
+export interface StopPaymentInput {
+    /** The account to protect. */
+    accountId: string;
+    /** "check" stops a check number; "ach" stops ACH debits. */
+    kind: string;
+    /** Check: the check number, at most 12 characters. Required for "check". */
+    checkNumber?: string;
+    /** Check: the amount in cents, when known. */
+    amountCents?: number;
+    /** ACH: what is stopped, at most 255 characters. Required for "ach". */
+    description?: string;
+    /** ACH: stop only debits of at least this many cents. */
+    minAmountCents?: number;
+    /** ACH: originator names to stop. */
+    originatorName?: string[];
+    /** ACH: last day of the stop, "YYYY-MM-DD". */
+    expiration?: string;
+    /** ACH: whether it applies to more than one payment. */
+    isMultiUse?: boolean;
+    /** Optional idempotency key. */
+    idempotencyKey?: string;
+}

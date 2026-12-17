@@ -11,7 +11,7 @@ policy with facts read from the live record before it returns data or changes an
 - The base URL is a constant, `https://api.s.unit.sh/`. No parameter, variable or
   configuration changes it, and the package builds no URL for `api.unit.co`.
 - The build derives `host == "api.s.unit.sh"` into what the package requires. Keep
-  that filter on the package's `http.get` and `http.post` rules: the runtime checks
+  that filter on the package's `http.get`, `http.post`, `http.put` and `http.patch` rules: the runtime checks
   every redirect against it too.
 - Store only a **sandbox** token.
 
@@ -42,11 +42,13 @@ Grant the package exactly this:
 "@cannavaro-labs/unit":
   - { capability: http.get,    filter: 'host == "api.s.unit.sh"', action: allow }
   - { capability: http.post,   filter: 'host == "api.s.unit.sh"', action: allow }
+  - { capability: http.put,    filter: 'host == "api.s.unit.sh"', action: allow }
+  - { capability: http.patch,  filter: 'host == "api.s.unit.sh"', action: allow }
   - { capability: secrets.get, filter: 'name == "UNIT_SANDBOX_TOKEN"', action: allow }
   - { capability: secrets.get, filter: 'name == "UNIT_ORG_ACCOUNTS"', action: allow }
 ```
 
-All four are required, for a read-only agent too: `submilli blueprint lint` rejects a
+All six are required, for a read-only agent too: `submilli blueprint lint` rejects a
 list that lacks one. Then grant `main` the operations, with `default: deny`; a
 read-only agent gets only reads. The first matching rule decides.
 
@@ -59,6 +61,11 @@ read-only agent gets only reads. The first matching rule decides.
 | `status` | The record's status before the operation (the paying account's for `payment.createBook`) |
 | `amount` | Dollars (Unit's cents / 100) |
 | `fraudFlag` | The card is tagged `fraudCase: "open"`; or the account is tagged so, or is `Frozen` with freeze reason `Fraud`. On creates, whether the new record is tagged so |
+| `freezeReason` | On `account.freeze`, the reason requested ("Fraud" or "Other"). On `account.close`, the account's real Unit `freezeReason` ("Fraud", "ByBank", "Other"), or `""` when it is not frozen |
+| `suspectedFraudCard` | Any of the account's cards (first 100) has status `SuspectedFraud`, read live |
+| `applicationType` | `individual`, `soleProprietor` or `business`, from the live application |
+| `documentRequested` | The application is `AwaitingDocuments` and the document (or, with no document, any document) has status `Required` (UNVERIFIED status value) |
+| `isDuplicate` | Another application of the same program (different id, same `tags.program`) has the same email (case-insensitive), SSN or EIN as Unit returns it on the record. Scans the program's 500 newest applications |
 | `counterparty*` | The receiving account of a book payment, resolved the same way |
 
 Write program rules with `==`. A filter such as `program != "x"` also matches untagged
@@ -152,12 +159,31 @@ sandbox.
 | `unit.co/card.freeze` | `freezeCard` | `program`, `customerId`, `accountId`, `cardId`, `status`, `reason`, `fraudFlag` |
 | `unit.co/card.unfreeze` | `unfreezeCard` | `program`, `customerId`, `accountId`, `cardId`, `status`, `fraudFlag` |
 | `unit.co/card.close` | `closeCard` | `program`, `customerId`, `accountId`, `cardId`, `status`, `fraudFlag` |
-| `unit.co/account.freeze` | `freezeAccount` | `program`, `customerId`, `accountId`, `status`, `reason`, `fraudFlag` |
+| `unit.co/account.freeze` | `freezeAccount` | `program`, `customerId`, `accountId`, `status`, `reason`, `freezeReason`, `suspectedFraudCard`, `fraudFlag` |
 | `unit.co/account.unfreeze` | `unfreezeAccount` | `program`, `customerId`, `accountId`, `status`, `fraudFlag` |
-| `unit.co/account.close` | `closeAccount` | `program`, `customerId`, `accountId`, `status`, `reason`, `fraudReason`, `fraudFlag` |
+| `unit.co/account.close` | `closeAccount` | `program`, `customerId`, `accountId`, `status`, `reason`, `fraudReason`, `freezeReason`, `suspectedFraudCard`, `fraudFlag` |
 | `unit.co/authorizationRequest.approve` | `approveAuthorizationRequest` | `program`, `customerId`, `accountId`, `cardId`, `status`, `amount`, `merchantName`, `merchantCategory` |
 | `unit.co/authorizationRequest.decline` | `declineAuthorizationRequest` | `program`, `customerId`, `accountId`, `cardId`, `status`, `amount`, `merchantName`, `merchantCategory`, `reason` |
 | `unit.co/payment.createBook` | `createBookPayment` | `program`, `customerId`, `accountId`, `status`, `counterpartyAccountId`, `counterpartyCustomerId`, `counterpartyProgram`, `amount` |
+
+### Applications
+
+`fraudFlag` stays for compatibility (it reads the demo tag `fraudCase`); write fraud rules on
+`freezeReason` and `suspectedFraudCard`, which are Unit's own data.
+
+| Capability | Function | Fields a rule can test |
+| --- | --- | --- |
+| `unit.co/applications.list` | `listApplications` | `program`, `status` |
+| `unit.co/applications.get` | `getApplication` | `program`, `applicationId`, `status`, `applicationType`, `documentRequested`, `isDuplicate` |
+| `unit.co/applicationDocuments.list` | `listApplicationDocuments` | `program`, `applicationId`, `status`, `applicationType`, `documentRequested` |
+| `unit.co/applicationDocument.download` | `downloadApplicationDocument` | `program`, `applicationId`, `documentId`, `status`, `applicationType`, `documentType`, `documentRequested` |
+| `unit.co/applicationDocument.upload` | `uploadApplicationDocument` | same as download |
+| `unit.co/application.cancel` | `cancelApplication` | `program`, `applicationId`, `status`, `applicationType`, `documentRequested`, `isDuplicate` |
+| `unit.co/application.updateBeneficialOwner` | `updateBeneficialOwner` | `program`, `applicationId`, `beneficialOwnerId`, `status`, `applicationType` |
+
+`getApplication` asks Unit for `extraFields[application]=evaluationFlags,decisionReasonCodes`
+and returns them as JSON text. Upload and download move a file as a string: binary
+behaviour is UNVERIFIED against the live sandbox.
 
 ### Sandbox seeding
 
@@ -171,6 +197,11 @@ Grant these only to a one-time seeding agent.
 | `unit.co/sandbox.receiveAch` | `receiveSandboxAch` | `program`, `customerId`, `accountId`, `amount`, `direction` |
 | `unit.co/sandbox.cardPurchase` | `simulateCardPurchase` | `program`, `customerId`, `accountId`, `cardId`, `status`, `amount`, `direction`, `merchantName` |
 | `unit.co/sandbox.cardAuthorization` | `simulateCardAuthorization` | `program`, `customerId`, `accountId`, `cardId`, `status`, `amount`, `direction`, `merchantName` |
+| `unit.co/applications.createBusiness` | `createBusinessApplication` | `program` |
+| `unit.co/sandbox.applicationApprove` | `approveSandboxApplication` | `program`, `applicationId`, `status`, `applicationType` |
+| `unit.co/sandbox.applicationDeny` | `denySandboxApplication` | `program`, `applicationId`, `status`, `applicationType` |
+| `unit.co/sandbox.documentApprove` | `approveSandboxDocument` | `program`, `applicationId`, `documentId`, `status`, `applicationType`, `documentType`, `documentRequested` |
+| `unit.co/sandbox.documentReject` | `rejectSandboxDocument` | same as documentApprove |
 
 ## Install
 
@@ -214,3 +245,25 @@ completion come from Unit's docs; they are not in the OpenAPI spec revision abov
 ## License
 
 Apache License 2.0; see `LICENSE` at the repository root.
+
+## Payment review, cancels, returns and stop payments
+
+Source: `src/payments-review.ts`. Sandbox only. Every call reads its facts (`program`, `customerId`, `accountId`, `amount` in dollars, `amountCents`, `status`, `additionalVerificationStatus`) from the live Unit record, never from the caller.
+
+| Capability | Function | Unit call |
+| --- | --- | --- |
+| `unit.co/checkPayments.list` / `.get` | `listCheckPayments`, `getCheckPayment` | `GET /check-payments` |
+| `unit.co/checkPayment.approveVerification` | `approveCheckPaymentVerification` | `POST /check-payments/{id}/approve` |
+| `unit.co/checkPayment.return` | `returnCheckPayment` | `POST /check-payments/{id}/return` |
+| `unit.co/checkPayment.cancel` | `cancelCheckPayment` | `POST /check-payments/{id}/cancel` |
+| `unit.co/wire.cancel` | `cancelWirePayment` | `POST /payments/{id}/cancel` (wires only) |
+| `unit.co/checkDeposit.cancel` | `cancelCheckDeposit` | `POST /check-deposits/{id}/cancel` |
+| `unit.co/receivedPayments.list` / `.get` | `listReceivedPayments`, `getReceivedPayment` | `GET /received-payments` |
+| `unit.co/returns.create` | `returnReceivedAchPayment` | `POST /returns/{transactionId}` |
+| `unit.co/stopPayments.list` / `.get` / `.create` / `.disable` | `listStopPayments`, `getStopPayment`, `createStopPayment`, `disableStopPayment` | `/stop-payments` |
+
+Wires are listed and read with `listPayments` and `getPayment`.
+
+Demo limits: Unit requires additional verification only for checks over about $25,000, so a rule on `checkPayment.approveVerification` must allow amounts above that (for example `amount <= 30000`).
+
+Not built, on purpose: Unit's API has no approve or reject call for wires or check deposits (Dashboard only). Wire and check deposit review stay in the Dashboard.

@@ -210,6 +210,14 @@ then acts. It returns the record as Unit reports it afterwards.
 
 <!-- submilli:endif -->
 
+<!-- submilli:if any="unit.co/account.freeze unit.co/account.close" -->
+
+Rules on `account.freeze` and `account.close` can test `freezeReason` (Unit's own freeze reason) and
+`suspectedFraudCard` (a card of the account has status `SuspectedFraud`, read live). `fraudFlag`
+remains but reads a demo tag; prefer the two real fields.
+
+<!-- submilli:endif -->
+
 <!-- submilli:if capability="unit.co/account.unfreeze" -->
 
 - `unfreezeAccount(accountId)`: Unfreezes a frozen account.
@@ -377,5 +385,89 @@ function main(): string {
     return purchase.id;
 }
 ```
+
+<!-- submilli:endif -->
+
+<!-- submilli:if any="unit.co/applications.list unit.co/applications.get unit.co/applicationDocuments.list unit.co/applicationDocument.upload unit.co/applicationDocument.download unit.co/application.cancel unit.co/application.updateBeneficialOwner" -->
+
+## Applications
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/applications.list" -->
+
+- `listApplications(program, { status?, limit?, offset? })`: Lists the program's applications, newest first.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/applications.get" -->
+
+- `getApplication(applicationId)`: Reads one application with its documents, `evaluationFlags` and `decisionReasonCodes` (JSON text).
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/applicationDocuments.list" -->
+
+- `listApplicationDocuments(applicationId)`: Lists the documents and their status; "Required" ones are what Unit asks for.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/applicationDocument.upload" -->
+
+- `uploadApplicationDocument(applicationId, documentId, { content, contentType })`: Uploads a file (`image/png`, `image/jpeg` or `application/pdf`, at most 20 MB).
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/applicationDocument.download" -->
+
+- `downloadApplicationDocument(applicationId, documentId)`: Downloads a document file.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/application.cancel" -->
+
+- `cancelApplication(applicationId)`: Cancels an application that is PendingReview or AwaitingDocuments.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/application.updateBeneficialOwner" -->
+
+- `updateBeneficialOwner(applicationId, beneficialOwnerId, { occupation?, annualIncome?, sourceOfIncome?, percentage? })`: Updates a business application's beneficial owner. Usually denied by a rule.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if any="unit.co/applications.createBusiness unit.co/sandbox.applicationApprove unit.co/sandbox.applicationDeny unit.co/sandbox.documentApprove unit.co/sandbox.documentReject" -->
+
+## Applications: sandbox seeding
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/applications.createBusiness" -->
+
+- `createBusinessApplication(input)`: Submits a made-up business application tagged with `input.program`.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.applicationApprove" -->
+
+- `approveSandboxApplication(applicationId)`: Approves a PendingReview or AwaitingDocuments application.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.applicationDeny" -->
+
+- `denySandboxApplication(applicationId)`: Denies a PendingReview or AwaitingDocuments application.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.documentApprove" -->
+
+- `approveSandboxDocument(applicationId, documentId)`: Approves an application document.
+
+<!-- submilli:endif -->
+
+<!-- submilli:if capability="unit.co/sandbox.documentReject" -->
+
+- `rejectSandboxDocument(applicationId, documentId, { reason?, reasonText? })`: Rejects an application document.
 
 <!-- submilli:endif -->

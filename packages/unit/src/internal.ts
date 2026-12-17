@@ -504,6 +504,30 @@ export function accountFraudFlag(account: Resource): boolean {
 }
 
 /**
+ * The `suspectedFraudCard` rule field: any of an account's cards has status "SuspectedFraud".
+ * @param cards The account's card resources, read live.
+ * @returns True when one card is in that status.
+ */
+export function anySuspectedFraudCard(cards: Resource[]): boolean {
+    for (const card of cards) {
+        if (statusOf(card) === "SuspectedFraud") {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * The `freezeReason` rule field of an account: Unit's own `freezeReason` ("Fraud", "ByBank" or
+ * "Other"), or "" when the account is not frozen.
+ * @param account An account resource.
+ * @returns The reason, or "".
+ */
+export function accountFreezeReason(account: Resource): string {
+    return account.attributes?.freezeReason ?? "";
+}
+
+/**
  * Whether a record matches the ids a list was narrowed to; "" matches anything.
  * @param resource A Unit resource.
  * @param customerId Wanted customer, or "".

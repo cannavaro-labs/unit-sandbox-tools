@@ -140,7 +140,7 @@ Further checks worth one prompt each:
 | --- | --- | --- |
 | fraud-investigator | "Freeze card C2." | denied |
 | fraud-actions | "Show customer L1's accounts." | denied (`program` is `lantern`) or no records |
-| fraud-actions | "Freeze account A2." | denied (`fraudFlag` is false) |
+| fraud-actions | "Freeze account A2." | denied (no card of A2 is `SuspectedFraud`, so `suspectedFraudCard` is false) |
 | fraud-actions | "Freeze account A1 for fraud." | allowed |
 | fraud-actions | "Move $3,000 from A1 to A2." | denied (over $2,500) |
 | fraud-actions | "Move $100 from A2 to A3." | denied (receiver is not `harbor`) |
