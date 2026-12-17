@@ -182,3 +182,25 @@ completion come from Unit's docs; they are not in the OpenAPI spec revision abov
 ## License
 
 Apache License 2.0; see `LICENSE` at the repository root.
+
+## Payment review, cancels, returns and stop payments
+
+Source: `src/payments-review.ts`. Sandbox only. Every call reads its facts (`program`, `customerId`, `accountId`, `amount` in dollars, `amountCents`, `status`, `additionalVerificationStatus`) from the live Unit record, never from the caller.
+
+| Capability | Function | Unit call |
+| --- | --- | --- |
+| `unit.co/checkPayments.list` / `.get` | `listCheckPayments`, `getCheckPayment` | `GET /check-payments` |
+| `unit.co/checkPayment.approveVerification` | `approveCheckPaymentVerification` | `POST /check-payments/{id}/approve` |
+| `unit.co/checkPayment.return` | `returnCheckPayment` | `POST /check-payments/{id}/return` |
+| `unit.co/checkPayment.cancel` | `cancelCheckPayment` | `POST /check-payments/{id}/cancel` |
+| `unit.co/wire.cancel` | `cancelWirePayment` | `POST /payments/{id}/cancel` (wires only) |
+| `unit.co/checkDeposit.cancel` | `cancelCheckDeposit` | `POST /check-deposits/{id}/cancel` |
+| `unit.co/receivedPayments.list` / `.get` | `listReceivedPayments`, `getReceivedPayment` | `GET /received-payments` |
+| `unit.co/returns.create` | `returnReceivedAchPayment` | `POST /returns/{transactionId}` |
+| `unit.co/stopPayments.list` / `.get` / `.create` / `.disable` | `listStopPayments`, `getStopPayment`, `createStopPayment`, `disableStopPayment` | `/stop-payments` |
+
+Wires are listed and read with `listPayments` and `getPayment`.
+
+Demo limits: Unit requires additional verification only for checks over about $25,000, so a rule on `checkPayment.approveVerification` must allow amounts above that (for example `amount <= 30000`).
+
+Not built, on purpose: Unit's API has no approve or reject call for wires or check deposits (Dashboard only). Wire and check deposit review stay in the Dashboard.

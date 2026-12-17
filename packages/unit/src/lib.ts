@@ -1435,3 +1435,6 @@ export {
     BusinessApplicationInput,
     DocumentRejectInput,
 } from "./types";
+// Payment review, cancels, returns and stop payments (src/payments-review.ts).
+export { approveCheckPaymentVerification, cancelCheckDeposit, cancelCheckPayment, cancelWirePayment, createStopPayment, disableStopPayment, getCheckPayment, getReceivedPayment, getStopPayment, listCheckPayments, listReceivedPayments, listStopPayments, returnCheckPayment, returnReceivedAchPayment } from "./payments-review";
+export { AchReturn, CheckPayment, CheckPaymentListOptions, ReceivedAchPayment, ReceivedPaymentListOptions, StopPayment, StopPaymentInput, StopPaymentListOptions } from "./types";
