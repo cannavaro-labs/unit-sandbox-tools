@@ -18,6 +18,9 @@
 // it without an import cycle. Sandbox host only; the token is never returned or printed.
 //
 // UNVERIFIED (not in the docs digest, nothing here has run against the live sandbox):
+//   - the cancel call (`POST applications/{id}/cancel`, body type `applicationCancel`) and the
+//     beneficial-owner update (`PATCH beneficial-owner/{id}`, body type `beneficialOwner`): the
+//     digest ends before both, so their path, verb and body could not be checked against it,
 //   - the exact `submilli:http` put/patch signatures (assumed to mirror `post(url, body, headers)`),
 //   - how a binary body travels as a string (upload and download),
 //   - the document attribute names (`documentType`, `reason`, `reasonCode`) and the
