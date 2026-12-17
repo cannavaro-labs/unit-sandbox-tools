@@ -1,6 +1,6 @@
 # Unit package: interchange in cents, and list completed received payments
 
-**Final head SHA: see the PR head** (a commit cannot contain its own SHA; code commit `e66aca7` is the interchange fix, the second commit adds received payments, tests and this file). Branch `claude/unit-interchange-received-payments-9mccrb`, based on `main` 14c0143. PR to `main`, not merged.
+**Final head SHA: `091ad083d8bf5710cf32c7716ae4c342223a037e`** (code and tests; the branch tip is one commit later and changes only this line). Commit `e66aca7` is the interchange fix. Branch `claude/unit-interchange-received-payments-9mccrb`, based on `main` 14c0143. PR to `main`, not merged.
 
 ## Bug 1: interchange read 100 times too large
 
@@ -51,7 +51,7 @@ No `submilli` CLI exists here (not run). unit.co docs were not fetched; facts ar
 
 ## NOT verified live
 
-Nothing ran against the live sandbox: the cents format of `interchange` on the record, that `filter[includeCompleted]` is accepted as sent, and that the Return API is enabled for the client's customers are all from docs. The real Submilli compiler was not run. `UNIT` "Pending" status without a transaction: the refusal message is the generic id-validation error.
+Nothing ran against the live sandbox: the cents format of `interchange` on the record, that `filter[includeCompleted]` is accepted as sent, and that the Return API is enabled for the client's customers are all from docs. The real Submilli compiler was not run. A Pending payment without a transaction is refused with the generic id-validation message (correct, but not a tailored one).
 
 ## Outbox
 
