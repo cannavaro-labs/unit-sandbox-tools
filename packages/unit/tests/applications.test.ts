@@ -5,6 +5,11 @@
 
 import { label, expectException } from "submilli:test";
 import {
+    ApplicationAddress,
+    ApplicationFullName,
+    ApplicationPerson,
+    ApplicationPhone,
+    BusinessApplicationInput,
     approveSandboxApplication,
     approveSandboxDocument,
     cancelApplication,
@@ -215,11 +220,12 @@ function main(): void {
     assert(accountFreezeReason(parseResource(OPEN_ACCOUNT)) === "", "empty when not frozen");
 }
 
-function businessInput(): BusinessInput {
-    const address = { street: "1 Test St", city: "New York", state: "NY", postalCode: "10001", country: "US" };
-    const phone = { countryCode: "1", number: "5555550100" };
-    const person = {
-        fullName: { first: "Olive", last: "Owner" },
+function businessInput(): BusinessApplicationInput {
+    const address: ApplicationAddress = { street: "1 Test St", city: "New York", state: "NY", postalCode: "10001", country: "US" };
+    const phone: ApplicationPhone = { countryCode: "1", number: "5555550100" };
+    const name: ApplicationFullName = { first: "Olive", last: "Owner" };
+    const person: ApplicationPerson = {
+        fullName: name,
         ssn: "000000009",
         dateOfBirth: "1980-01-01",
         address,
@@ -235,35 +241,10 @@ function businessInput(): BusinessInput {
         ein: "123456789",
         entityType: "LLC",
         website: "https://acme.test",
-        contact: { fullName: { first: "Olive", last: "Owner" }, email: "ops@acme.test", phone },
+        contact: { fullName: name, email: "ops@acme.test", phone },
         officer: person,
         beneficialOwners: [person],
         yearOfIncorporation: "2014",
         businessVertical: "TechnologyMediaOrTelecom",
     };
-}
-
-interface BusinessInput {
-    program: string;
-    name: string;
-    address: { street: string; city: string; state: string; postalCode: string; country: string };
-    phone: { countryCode: string; number: string };
-    stateOfIncorporation: string;
-    ein: string;
-    entityType: string;
-    website: string;
-    contact: { fullName: { first: string; last: string }; email: string; phone: { countryCode: string; number: string } };
-    officer: PersonInput;
-    beneficialOwners: PersonInput[];
-    yearOfIncorporation: string;
-    businessVertical: string;
-}
-
-interface PersonInput {
-    fullName: { first: string; last: string };
-    ssn: string;
-    dateOfBirth: string;
-    address: { street: string; city: string; state: string; postalCode: string; country: string };
-    phone: { countryCode: string; number: string };
-    email: string;
 }

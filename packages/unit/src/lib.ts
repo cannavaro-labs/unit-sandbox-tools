@@ -1499,10 +1499,13 @@ export {
 } from "./applications";
 export {
     ApplicationAddress,
+    ApplicationContact,
     ApplicationDocumentDownload,
     ApplicationDocumentRecord,
     ApplicationDocumentUpload,
+    ApplicationFullName,
     ApplicationListOptions,
+    ApplicationOfficer,
     ApplicationPerson,
     ApplicationPhone,
     ApplicationRecord,

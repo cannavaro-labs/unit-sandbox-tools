@@ -858,14 +858,32 @@ export interface ApplicationPhone {
     number: string;
 }
 
+/** A person's first and last name on a business application. */
+export interface ApplicationFullName {
+    first: string;
+    last: string;
+}
+
 /** A person on a business application (UNVERIFIED shape beyond the field names Unit's docs list). */
 export interface ApplicationPerson {
-    fullName: { first: string; last: string };
+    fullName: ApplicationFullName;
     ssn: string;
     dateOfBirth: string;
     address: ApplicationAddress;
     phone: ApplicationPhone;
     email: string;
+}
+
+/** The primary contact on a business application (UNVERIFIED shape). */
+export interface ApplicationContact {
+    fullName: ApplicationFullName;
+    email: string;
+    phone: ApplicationPhone;
+}
+
+/** An officer on a business application: a person plus an optional title (UNVERIFIED shape). */
+export interface ApplicationOfficer extends ApplicationPerson {
+    title?: string;
 }
 
 /** A sandbox business application. Use made-up data only. */
@@ -886,9 +904,9 @@ export interface BusinessApplicationInput {
     entityType: string;
     website: string;
     /** Primary contact (UNVERIFIED shape). */
-    contact: { fullName: { first: string; last: string }; email: string; phone: ApplicationPhone };
+    contact: ApplicationContact;
     /** Officer (UNVERIFIED shape). */
-    officer: ApplicationPerson & { title?: string };
+    officer: ApplicationOfficer;
     /** At least one owner of 25% or more (UNVERIFIED shape). */
     beneficialOwners: ApplicationPerson[];
     /** 4-digit year. */
