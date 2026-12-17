@@ -288,6 +288,9 @@ export function toApplicationRecord(r: AppResource, included: AppResource[] | nu
     for (const doc of documentResources(included)) {
         documents.push(toApplicationDocument(doc, r.id));
     }
+    // Explicit falsy test on an `unknown` JSON value: undefined, null, false, 0 and "" read as "not returned".
+    const flags = a?.evaluationFlags;
+    const codes = a?.decisionReasonCodes;
     return {
         id: r.id,
         type: r.type,
@@ -297,8 +300,8 @@ export function toApplicationRecord(r: AppResource, included: AppResource[] | nu
         customerId: r.relationships?.customer?.data?.id ?? "",
         createdAt: a?.createdAt ?? "",
         message: a?.message ?? "",
-        evaluationFlags: a?.evaluationFlags ? JSON.stringify(a.evaluationFlags) : "",
-        decisionReasonCodes: a?.decisionReasonCodes ? JSON.stringify(a.decisionReasonCodes) : "",
+        evaluationFlags: flags !== undefined && flags !== null && flags !== false && flags !== 0 && flags !== "" ? JSON.stringify(flags) : "",
+        decisionReasonCodes: codes !== undefined && codes !== null && codes !== false && codes !== 0 && codes !== "" ? JSON.stringify(codes) : "",
         documents,
         tags: a?.tags ?? {},
     };

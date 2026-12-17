@@ -77,13 +77,13 @@ const MICRO = 1000000;
 // Wire shapes this file reads on top of src/internal.ts.
 // ---------------------------------------------------------------------------
 
-interface MerchantWire {
+export interface MerchantWire {
     name?: string | null;
     type?: number | null;
     category?: string | null;
 }
 
-interface RevenueAttributes {
+export interface RevenueAttributes {
     createdAt?: string | null;
     name?: string | null;
     status?: string | null;
@@ -100,7 +100,7 @@ interface RevenueAttributes {
     interestTerms?: Record<string, string | number | boolean | null> | null;
 }
 
-interface RevenueResource {
+export interface RevenueResource {
     id: string;
     type: string;
     attributes?: RevenueAttributes | null;
@@ -443,7 +443,7 @@ export function interestQuery(period: InterestPeriod): string {
  */
 export function parseInterestTotal(body: string): number {
     const document = JSON.parse(body) as InterestTotalDocument;
-    const attributes = document.data.attributes ?? {};
+    const attributes: Record<string, string | number | boolean | null> = document.data.attributes ?? {};
     let found: number | null = null;
     let count = 0;
     for (const key of Object.keys(attributes)) {
