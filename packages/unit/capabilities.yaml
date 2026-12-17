@@ -633,17 +633,6 @@ provides:
       type: string
     status:
       type: string
-requires:
-- capability: http.get
-  filter: host == "api.s.unit.sh"
-- capability: http.post
-  filter: host == "api.s.unit.sh"
-- capability: http.put
-  filter: host == "api.s.unit.sh"
-- capability: http.patch
-  filter: host == "api.s.unit.sh"
-- capability: secrets.get
-  filter: name == "UNIT_SANDBOX_TOKEN"
 - name: unit.co/sandbox.applicationApprove
   description: 'Sandbox seeding: approve an application in `PendingReview` or `AwaitingDocuments`.'
   fields:
@@ -832,3 +821,14 @@ requires:
       type: string
     status:
       type: string
+requires:
+- capability: http.get
+  filter: host == "api.s.unit.sh"
+- capability: http.post
+  filter: host == "api.s.unit.sh"
+- capability: http.put
+  filter: host == "api.s.unit.sh"
+- capability: http.patch
+  filter: host == "api.s.unit.sh"
+- capability: secrets.get
+  filter: name == "UNIT_SANDBOX_TOKEN"
