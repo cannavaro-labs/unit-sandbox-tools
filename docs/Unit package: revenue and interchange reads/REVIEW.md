@@ -116,3 +116,33 @@ How I ran it (there is no `submilli` command in this session):
 - Whether the real build accepts TypeScript forms the base code does not use (`unknown`, `object`, object spread, `as unknown as`, and for the applications code `put` and `patch` from `submilli:http`).
 - Nothing was run against the live sandbox (and unit.co is blocked from this session, so the docs were not re-read; only what is already in the repo and the earlier review was used).
 - The live board was not updated: `LIVE_BOARD_TOKEN` is not set in this session.
+
+## Branch update for merge 2026-12-17
+
+Merge-prep session. This branch now contains the updated PR 4 branch (which contains `main` with PR 1). I merged `origin/claude/applications-fraud-fields-eb2mr3` (head cf43ec0) into it with a plain `git merge` (no rebase, no force push). Merge commit 873a607. The owner still merges the PR on GitHub; nothing was merged into `main`. After the owner merges PR 4, this PR merges cleanly (PR 4's commits drop out).
+
+### What conflicted
+
+- `README.md`, `packages/unit/capabilities.yaml`, `src/lib.ts`, `src/types.ts`. `docs/readme.md` merged on its own.
+
+### How it was resolved (keep both sides)
+
+- `README.md`: the two policy sentences ("All four are required" here, "All five" from PR 4) became one: **"All six are required"**. The example list has six lines: `http.get`, `http.post`, `http.put`, `http.patch`, `secrets.get` for `UNIT_SANDBOX_TOKEN` and for `UNIT_ORG_ACCOUNTS`.
+- `capabilities.yaml`: merged by entry name. 44 entries here + 63 from the PR 4 side = 70 (37 common). `unit.co/account.close` and `unit.co/account.freeze` differ between the sides; only the PR 4 side changed them from the merge base (it added `freezeReason` and `suspectedFraudCard`), so the PR 4 copy was taken. `requires:` has each need once: `http.get`, `http.post`, `secrets.get UNIT_SANDBOX_TOKEN`, `secrets.get UNIT_ORG_ACCOUNTS`, `http.put`, `http.patch`.
+- `lib.ts`: both export blocks kept, each with its own closing `} from "./types";`.
+- `types.ts`: the first block was left unclosed by git (shared closing `}`); I closed it, added the `// ----` rule, and kept the second block with the shared `}`.
+
+### Checks run on the merged tree (merge commit 873a607)
+
+- `tsc --strict` (TypeScript 6.0.2) against stub `submilli:*` modules, whole package including all tests: clean.
+- Node tests with stub runtime: `applications`, `lib`, `payments-review`, `revenue`: all pass.
+- This PR's own harness `harness/run.sh` (type-check, `revenue.test.ts`, 39 fake-Unit/fake-policy checks): passes.
+- `capabilities.yaml` vs `@capability` lines: 70 of 70, same names and fields, no duplicate entries or `requires`; no function or type name defined or re-exported twice.
+- No conflict markers left (`git diff --check` clean).
+
+### What could not be run
+
+- `submilli build check --deny-warnings` and `submilli build test`: no `submilli` command here. Open risks unchanged (`put`/`patch` in `submilli:http`; `unknown`/`object`/`as unknown as` accepted).
+- One base-test line is skipped in Node (`expectException(..., "TypeError")` on `parseResource` needs the real runtime's typed `JSON.parse`; fails on plain `main` too).
+- Nothing ran against the live sandbox; unit.co was not fetched.
+- The live board was not updated: `LIVE_BOARD_TOKEN` is not set in this session.
