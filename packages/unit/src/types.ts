@@ -765,7 +765,7 @@ export interface RevenueTransactionOptions extends PageOptions {
 // Applications desk (src/applications.ts).
 // ---------------------------------------------------------------------------
 
-/** An application as read from Unit. Identity numbers (SSN, EIN) are never returned. */
+/** An application as read from Unit. Identity numbers (SSN, EIN) are never returned. Name, email, phone and date of birth are personal data and come only from the operations that already read the application. */
 export interface ApplicationRecord {
     /** Unit application id. */
     id: string;
@@ -791,6 +791,25 @@ export interface ApplicationRecord {
     documents: ApplicationDocumentRecord[];
     /** The application's tags. */
     tags: Record<string, string>;
+    /** Who applied. An individual: "First Last" (Unit's `fullName.first` and `fullName.last`, trimmed). A business: the business name. "" when Unit does not return it. */
+    applicantName: string;
+    /** A business application's contact person as "First Last" (`contact.fullName`); "" for an individual or when Unit does not return it. */
+    contactName: string;
+    /** The applicant's email as Unit returns it, not lower-cased: an individual's `email`, a business's `contact.email`. "" when not returned. */
+    email: string;
+    /** The applicant's phone as "+<countryCode> <number>" (just the number when Unit returns no country code); a business's own `phone`, else its contact's. "" when not returned. */
+    phone: string;
+    /** An individual's date of birth as Unit returns it ("YYYY-MM-DD"); "" for a business or when not returned. */
+    dateOfBirth: string;
+    /**
+     * Ids of OTHER applications of the same program that look like the same applicant (see
+     * `findLikelyDuplicates`: same email, or same name plus same date of birth or phone), in the
+     * order they were read. On `listApplications` it is computed over that page's records only.
+     * On `getApplication` and `cancelApplication` it is computed over the program's newest 500
+     * applications, the same scan that sets the `isDuplicate` rule fact. Empty on every other
+     * operation and when nothing matches. This is a hint for a person to review, not a decision.
+     */
+    possibleDuplicateOf: string[];
 }
 
 /** An application document and its status. */

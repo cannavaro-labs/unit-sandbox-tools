@@ -182,7 +182,27 @@ sandbox.
 | `unit.co/application.updateBeneficialOwner` | `updateBeneficialOwner` | `program`, `applicationId`, `beneficialOwnerId`, `status`, `applicationType` |
 
 `getApplication` asks Unit for `extraFields[application]=evaluationFlags,decisionReasonCodes`
-and returns them as JSON text. Upload and download move a file as a string: binary
+and returns them as JSON text.
+
+**Applicant fields.** Every `ApplicationRecord` carries what Unit returns about the applicant
+(no new capability: these come from the same reads as `applications.list` and `applications.get`).
+Each is `""` when Unit does not return it, and the SSN and EIN are never on the record.
+
+| Field | Value |
+| --- | --- |
+| `applicantName` | Individual: `fullName.first` + `fullName.last` ("Riley Stone"). Business: the business `name`. |
+| `contactName` | Business: the contact's `fullName` as "First Last". Individual: `""`. |
+| `email` | Individual `email`, or business `contact.email`, as returned (not lower-cased). |
+| `phone` | `"+<countryCode> <number>"` (just the number when there is no country code). A business's own `phone`, else its contact's. |
+| `dateOfBirth` | Individuals only, as returned (`YYYY-MM-DD`). |
+| `possibleDuplicateOf` | Ids of OTHER applications of the same program that look like the same applicant. `listApplications`: computed over the returned page only, with no extra calls. `getApplication` and `cancelApplication`: computed over the program's newest 500 applications by the same scan that sets `isDuplicate`. Every other operation: `[]`. |
+
+`findLikelyDuplicates(records)` (exported from `src/applications.ts`, pure, not a capability and not
+re-exported by `lib.ts`, like the package's other helpers) returns `DuplicateApplicationPair`s
+(`firstId`, `secondId`, `program`, `reasons`) for records of the same program that have the same
+email (trimmed, case-insensitive), or the same name (trimmed, case-insensitive, spaces collapsed)
+plus the same date of birth or the same phone (digits only). A name alone is never enough. It is
+separate from the `isDuplicate` rule fact, which is unchanged (email, SSN or EIN). Upload and download move a file as a string: binary
 behaviour is UNVERIFIED against the live sandbox.
 
 ### Sandbox seeding

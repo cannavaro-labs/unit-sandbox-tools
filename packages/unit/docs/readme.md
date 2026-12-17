@@ -396,13 +396,13 @@ function main(): string {
 
 <!-- submilli:if capability="unit.co/applications.list" -->
 
-- `listApplications(program, { status?, limit?, offset? })`: Lists the program's applications, newest first.
+- `listApplications(program, { status?, limit?, offset? })`: Lists the program's applications, newest first. Each record has `applicantName` (an individual's "First Last", or the business name), `contactName` (a business's contact person, else ""), `email`, `phone` ("+1 5555550100"), `dateOfBirth` (individuals only) and `possibleDuplicateOf`: the ids of other applications on the SAME page that look like the same applicant (same email, or same name plus the same date of birth or phone; a name alone is not enough). Fields Unit does not return are "". Treat `possibleDuplicateOf` as a hint to review, not a decision.
 
 <!-- submilli:endif -->
 
 <!-- submilli:if capability="unit.co/applications.get" -->
 
-- `getApplication(applicationId)`: Reads one application with its documents, `evaluationFlags` and `decisionReasonCodes` (JSON text).
+- `getApplication(applicationId)`: Reads one application with its documents, `evaluationFlags` and `decisionReasonCodes` (JSON text), and the same applicant fields as the list. Here `possibleDuplicateOf` is checked against the program's newest 500 applications.
 
 <!-- submilli:endif -->
 

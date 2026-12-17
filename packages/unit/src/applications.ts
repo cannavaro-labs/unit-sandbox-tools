@@ -53,6 +53,18 @@ import {
     Page,
 } from "./types";
 
+/** One pair of applications that look like the same applicant. */
+export interface DuplicateApplicationPair {
+    /** The id of the application that comes first in the records passed in. */
+    firstId: string;
+    /** The id of the application that comes later in the records passed in. */
+    secondId: string;
+    /** The program both applications belong to. */
+    program: string;
+    /** Why they match: "same email", "same name and date of birth" and/or "same name and phone", in that order. */
+    reasons: string[];
+}
+
 // Unit's sandbox. Production is deliberately unreachable: no parameter changes this host.
 const BASE = "https://api.s.unit.sh/";
 
@@ -90,9 +102,23 @@ export interface AppToMany {
     data?: AppRef[] | null;
 }
 
+/** A person's name as Unit returns it (`fullName`). */
+export interface AppFullName {
+    first?: string | null;
+    last?: string | null;
+}
+
+/** A phone number as Unit returns it. */
+export interface AppPhone {
+    countryCode?: string | null;
+    number?: string | null;
+}
+
 /** A contact block on a business application. */
 export interface AppContact {
+    fullName?: AppFullName | null;
     email?: string | null;
+    phone?: AppPhone | null;
 }
 
 /** The attributes of an application, document or beneficial owner. */
@@ -101,6 +127,10 @@ export interface AppAttributes {
     createdAt?: string | null;
     tags?: Record<string, string> | null;
     email?: string | null;
+    fullName?: AppFullName | null;
+    phone?: AppPhone | null;
+    dateOfBirth?: string | null;
+    name?: string | null;
     ssn?: string | null;
     ein?: string | null;
     soleProprietorship?: boolean | null;
@@ -291,6 +321,7 @@ export function toApplicationRecord(r: AppResource, included: AppResource[] | nu
     // Explicit falsy test on an `unknown` JSON value: undefined, null, false, 0 and "" read as "not returned".
     const flags = a?.evaluationFlags;
     const codes = a?.decisionReasonCodes;
+    const ownPhone = phoneText(a?.phone);
     return {
         id: r.id,
         type: r.type,
@@ -304,7 +335,42 @@ export function toApplicationRecord(r: AppResource, included: AppResource[] | nu
         decisionReasonCodes: codes !== undefined && codes !== null && codes !== false && codes !== 0 && codes !== "" ? JSON.stringify(codes) : "",
         documents,
         tags: a?.tags ?? {},
+        applicantName: applicantNameOf(r),
+        contactName: r.type === "businessApplication" ? fullNameText(a?.contact?.fullName) : "",
+        email: a?.email ?? a?.contact?.email ?? "",
+        phone: ownPhone !== "" ? ownPhone : phoneText(a?.contact?.phone),
+        dateOfBirth: r.type === "individualApplication" ? a?.dateOfBirth ?? "" : "",
+        possibleDuplicateOf: [],
     };
+}
+
+/** "First Last" from a name, trimmed; "" when neither part is returned. */
+function fullNameText(name: AppFullName | null | undefined): string {
+    if (name === null || name === undefined) {
+        return "";
+    }
+    return ((name.first ?? "").trim() + " " + (name.last ?? "").trim()).trim();
+}
+
+/** "+<countryCode> <number>" from a phone; just the number when there is no country code; "" without a number. */
+function phoneText(phone: AppPhone | null | undefined): string {
+    if (phone === null || phone === undefined) {
+        return "";
+    }
+    const number = (phone.number ?? "").trim();
+    if (number === "") {
+        return "";
+    }
+    const countryCode = (phone.countryCode ?? "").trim();
+    return countryCode === "" ? number : "+" + countryCode + " " + number;
+}
+
+/** The business name of a business application, else the individual's "First Last". */
+function applicantNameOf(r: AppResource): string {
+    if (r.type === "businessApplication") {
+        return (r.attributes?.name ?? "").trim();
+    }
+    return fullNameText(r.attributes?.fullName);
 }
 
 /**
@@ -357,6 +423,127 @@ export function isDuplicateApplication(self: AppResource, others: AppResource[])
         }
     }
     return false;
+}
+
+/**
+ * An email as compared for duplicates: trimmed and lower-cased.
+ * @param value An email, or "".
+ * @returns The normalized email.
+ */
+export function normalizeEmail(value: string): string {
+    return value.trim().toLowerCase();
+}
+
+/**
+ * A person or business name as compared for duplicates: trimmed, lower-cased, runs of white space
+ * collapsed to one space.
+ * @param value A name, or "".
+ * @returns The normalized name.
+ */
+export function normalizeName(value: string): string {
+    const lower = value.trim().toLowerCase();
+    let out = "";
+    let pendingSpace = false;
+    for (let i = 0; i < lower.length; i++) {
+        const ch = lower.slice(i, i + 1);
+        if (ch === " " || ch === "\t" || ch === "\n" || ch === "\r") {
+            pendingSpace = out !== "";
+        } else {
+            out += pendingSpace ? " " + ch : ch;
+            pendingSpace = false;
+        }
+    }
+    return out;
+}
+
+/**
+ * A phone number as compared for duplicates: its digits only, so "+1 555-0100" and "1 5550100" match.
+ * @param value A phone number, or "".
+ * @returns The digits.
+ */
+export function normalizePhone(value: string): string {
+    let out = "";
+    for (let i = 0; i < value.length; i++) {
+        const ch = value.slice(i, i + 1);
+        if (ch >= "0" && ch <= "9") {
+            out += ch;
+        }
+    }
+    return out;
+}
+
+/**
+ * Pairs of applications that look like the same applicant. Two records of the SAME program (a
+ * record with no program is never paired) are a pair when they have the same email (trimmed,
+ * case-insensitive), OR the same name (trimmed, case-insensitive, inner spaces collapsed) plus the
+ * same date of birth or the same phone (digits only). The same name alone is never enough.
+ * Empty values never match. SSN and EIN are not looked at (the records do not carry them).
+ * Each unordered pair appears once, `firstId` being the earlier record; pairs come in record order.
+ * @param records The applications to compare, such as one list page.
+ * @returns The likely duplicate pairs.
+ */
+export function findLikelyDuplicates(records: ApplicationRecord[]): DuplicateApplicationPair[] {
+    const emails: string[] = [];
+    const names: string[] = [];
+    const phones: string[] = [];
+    for (const record of records) {
+        emails.push(normalizeEmail(record.email));
+        names.push(normalizeName(record.applicantName));
+        phones.push(normalizePhone(record.phone));
+    }
+    const pairs: DuplicateApplicationPair[] = [];
+    for (let i = 0; i < records.length; i++) {
+        for (let j = i + 1; j < records.length; j++) {
+            const a = records[i];
+            const b = records[j];
+            if (a.id === b.id || a.program === "" || a.program !== b.program) {
+                continue;
+            }
+            const reasons: string[] = [];
+            if (emails[i] !== "" && emails[i] === emails[j]) {
+                reasons.push("same email");
+            }
+            if (names[i] !== "" && names[i] === names[j]) {
+                if (a.dateOfBirth.trim() !== "" && a.dateOfBirth.trim() === b.dateOfBirth.trim()) {
+                    reasons.push("same name and date of birth");
+                }
+                if (phones[i] !== "" && phones[i] === phones[j]) {
+                    reasons.push("same name and phone");
+                }
+            }
+            if (reasons.length > 0) {
+                pairs.push({ firstId: a.id, secondId: b.id, program: a.program, reasons });
+            }
+        }
+    }
+    return pairs;
+}
+
+function addId(ids: Map<string, string[]>, key: string, value: string): void {
+    const list = ids.get(key);
+    if (list === undefined) {
+        ids.set(key, [value]);
+    } else {
+        list.push(value);
+    }
+}
+
+/**
+ * Fill `possibleDuplicateOf` on each record with the ids of the other records it is a likely
+ * duplicate of (see `findLikelyDuplicates`), in record order. Changes the records in place.
+ * @param records The records of one result set, such as a list page.
+ * @returns The same records.
+ */
+export function applyPossibleDuplicates(records: ApplicationRecord[]): ApplicationRecord[] {
+    const ids = new Map<string, string[]>();
+    for (const pair of findLikelyDuplicates(records)) {
+        addId(ids, pair.firstId, pair.secondId);
+        addId(ids, pair.secondId, pair.firstId);
+    }
+    for (const record of records) {
+        record.possibleDuplicateOf = ids.get(record.id) ?? [];
+    }
+    return records;
 }
 
 /**
@@ -633,14 +820,27 @@ function fetchDocuments(applicationId: string): ApplicationDocumentRecord[] {
     return documents;
 }
 
+/** What the duplicate scan of one application found. */
+interface DuplicateScan {
+    /** The `isDuplicate` rule fact. */
+    isDuplicate: boolean;
+    /** The `possibleDuplicateOf` ids. */
+    likelyIds: string[];
+}
+
 /**
- * Whether another application of the program shares an email, SSN or EIN with this one.
- * Scans the program's applications, at most 500, newest first.
+ * Scan the program's applications, at most 500, newest first, for others that share an email,
+ * SSN or EIN with this one (the `isDuplicate` rule fact) and for likely duplicates by name, email,
+ * date of birth and phone (`possibleDuplicateOf`). The same reads as before; it now reads on past
+ * the first match (at most DUPLICATE_SCAN_PAGES pages, as before) to collect the ids.
  */
-function duplicateOf(self: AppResource, program: string): boolean {
+function duplicateScan(self: AppResource, program: string): DuplicateScan {
     if (program === "") {
-        return false;
+        return { isDuplicate: false, likelyIds: [] };
     }
+    let isDuplicate = false;
+    const selfRecord = toApplicationRecord(self, undefined);
+    const compared: ApplicationRecord[] = [selfRecord];
     for (let i = 0; i < DUPLICATE_SCAN_PAGES; i++) {
         const page = pageRequest(100, i * 100);
         const records = parseApplications(read("applications?" + applicationsQuery(page, program, "")));
@@ -648,16 +848,25 @@ function duplicateOf(self: AppResource, program: string): boolean {
         for (const record of records) {
             if (applicationProgram(record) === program) {
                 same.push(record);
+                if (record.id !== self.id) {
+                    compared.push(toApplicationRecord(record, undefined));
+                }
             }
         }
         if (isDuplicateApplication(self, same)) {
-            return true;
+            isDuplicate = true;
         }
         if (records.length < page.limit) {
-            return false;
+            break;
         }
     }
-    return false;
+    const likelyIds: string[] = [];
+    for (const pair of findLikelyDuplicates(compared)) {
+        if (pair.firstId === self.id) {
+            likelyIds.push(pair.secondId);
+        }
+    }
+    return { isDuplicate, likelyIds };
 }
 
 function documentFact(documents: ApplicationDocumentRecord[], documentId: string): ApplicationDocumentRecord {
@@ -677,7 +886,8 @@ function documentFact(documents: ApplicationDocumentRecord[], documentId: string
  * List the applications of one program (filtered by `tags.program`), newest first.
  * @param program The client program, such as "harbor".
  * @param options Optional status filter (such as "AwaitingDocuments") and paging.
- * @returns One page of applications; documents are not loaded on a list.
+ * @returns One page of applications; documents are not loaded on a list. Each record carries the
+ *     applicant's name, email, phone and date of birth, and `possibleDuplicateOf` computed over this page only.
  * @capability unit.co/applications.list { program: string, status: string }
  */
 export function listApplications(program: string, options?: ApplicationListOptions): Page<ApplicationRecord> {
@@ -693,6 +903,7 @@ export function listApplications(program: string, options?: ApplicationListOptio
             items.push(toApplicationRecord(record, undefined));
         }
     }
+    applyPossibleDuplicates(items);
     return { items, offset: page.offset, limit: page.limit, nextOffset: nextOffset(page, records.length) };
 }
 
@@ -700,7 +911,8 @@ export function listApplications(program: string, options?: ApplicationListOptio
  * Fetch one application with its documents, evaluation flags and decision reason codes
  * (`extraFields[application]=evaluationFlags,decisionReasonCodes`).
  * `isDuplicate` is true when another application of the same program has the same email, SSN
- * or EIN (see `isDuplicateApplication`).
+ * or EIN (see `isDuplicateApplication`). `possibleDuplicateOf` comes from the same scan
+ * (the program's newest 500 applications; see `findLikelyDuplicates`).
  * @param applicationId Unit application id.
  * @returns The application.
  * @capability unit.co/applications.get { program: string, applicationId: string, status: string, applicationType: string, documentRequested: boolean, isDuplicate: boolean }
@@ -709,7 +921,8 @@ export function getApplication(applicationId: string): ApplicationRecord {
     const id = requireId(applicationId, "applicationId");
     const facts = fetchApplication(id);
     const documentRequested = isDocumentRequested(facts.status, facts.documents, "");
-    const isDuplicate = duplicateOf(facts.document.data, facts.program);
+    const scan = duplicateScan(facts.document.data, facts.program);
+    const isDuplicate = scan.isDuplicate;
     check("unit.co/applications.get", {
         program: facts.program,
         applicationId: id,
@@ -718,7 +931,9 @@ export function getApplication(applicationId: string): ApplicationRecord {
         documentRequested,
         isDuplicate,
     });
-    return toApplicationRecord(facts.document.data, facts.document.included);
+    const record = toApplicationRecord(facts.document.data, facts.document.included);
+    record.possibleDuplicateOf = scan.likelyIds;
+    return record;
 }
 
 /**
@@ -820,7 +1035,8 @@ export function cancelApplication(applicationId: string): ApplicationRecord {
     const id = requireId(applicationId, "applicationId");
     const facts = fetchApplication(id);
     const documentRequested = isDocumentRequested(facts.status, facts.documents, "");
-    const isDuplicate = duplicateOf(facts.document.data, facts.program);
+    const scan = duplicateScan(facts.document.data, facts.program);
+    const isDuplicate = scan.isDuplicate;
     check("unit.co/application.cancel", {
         program: facts.program,
         applicationId: id,
@@ -832,7 +1048,9 @@ export function cancelApplication(applicationId: string): ApplicationRecord {
 
     const payload = JSON.stringify({ data: { type: "applicationCancel" } });
     const response = parseApplication(write(`applications/${id}/cancel`, payload));
-    return toApplicationRecord(response.data, response.included);
+    const record = toApplicationRecord(response.data, response.included);
+    record.possibleDuplicateOf = scan.likelyIds;
+    return record;
 }
 
 /**

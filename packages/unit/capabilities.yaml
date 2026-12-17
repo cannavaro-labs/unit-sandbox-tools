@@ -556,7 +556,7 @@ provides:
     program:
       type: string
 - name: unit.co/applications.get
-  description: 'Fetch one application with its documents, evaluation flags and decision reason codes (`extraFields[application]=evaluationFlags,decisionReasonCodes`). `isDuplicate` is true when another application of the same program has the same email, SSN or EIN (see `isDuplicateApplication`).'
+  description: 'Fetch one application with its documents, evaluation flags and decision reason codes (`extraFields[application]=evaluationFlags,decisionReasonCodes`) and the applicant''s name, email, phone and date of birth. `isDuplicate` is true when another application of the same program has the same email, SSN or EIN (see `isDuplicateApplication`).'
   fields:
     applicationId:
       type: string
