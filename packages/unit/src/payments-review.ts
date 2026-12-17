@@ -346,7 +346,7 @@ export function returnReceivedAchPayment(receivedPaymentId: string, reason: stri
         reason: returnReason,
     });
 
-    const created = parseReview(write(`returns/${transactionId}`, returnAchBody(returnReason)));
+    const created = parseReview(write(`returns/${transactionId}`, returnAchBody(returnReason, accountIdOf(record))));
     return toAchReturn(created, toReceivedAchPayment(record, program), returnReason);
 }
 

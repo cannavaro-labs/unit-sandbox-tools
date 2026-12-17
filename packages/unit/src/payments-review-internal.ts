@@ -287,10 +287,20 @@ export function returnCheckPaymentBody(reason: string): string {
 /**
  * The body that returns a received ACH payment.
  * @param reason A validated return reason.
+ * @param accountId The deposit account of the received payment.
+ * @param accountType The account resource type.
  * @returns The JSON document.
  */
-export function returnAchBody(reason: string): string {
-    return JSON.stringify({ data: { type: "returnReceivedAchTransaction", attributes: { reason } } });
+export function returnAchBody(reason: string, accountId: string, accountType = "depositAccount"): string {
+    // Shape from Unit's "Return" doc for received ACH: data type `returnAch`, attribute
+    // `reason`, relationship `account` (the customer's deposit account).
+    return JSON.stringify({
+        data: {
+            type: "returnAch",
+            attributes: { reason },
+            relationships: { account: { data: { type: accountType, id: accountId } } },
+        },
+    });
 }
 
 /**
@@ -326,7 +336,7 @@ export function createStopPaymentBody(
             attributes: {
                 minAmount: input.minAmountCents,
                 originatorName: input.originatorName,
-                direction: "debit",
+                direction: "Debit",
                 expiration: input.expiration,
                 isMultiUse: input.isMultiUse,
                 description: input.description,

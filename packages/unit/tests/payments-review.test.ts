@@ -173,7 +173,7 @@ function main(): void {
             `{"data":{"type":"checkPaymentReturn","attributes":{"reason":"StopPaymentOrder"}}}`,
         "check return body",
     );
-    assert(returnAchBody("AccountClosed").includes(`"reason":"AccountClosed"`), "ach return body carries the reason");
+    assert(returnAchBody("AccountClosed", "10001").includes(`"reason":"AccountClosed"`) && returnAchBody("AccountClosed", "10001").includes(`"type":"returnAch"`), "ach return body carries the reason, type and account");
     const tags = { program: "unit" };
     const checkBody = createStopPaymentBody(
         normalizeStopPayment({ accountId: "201", kind: "check", checkNumber: " 1042 ", amountCents: 120000 }),
@@ -190,7 +190,7 @@ function main(): void {
         "depositAccount",
         tags,
     );
-    assert(achBody.includes(`"type":"achStopPayment"`) && achBody.includes(`"direction":"debit"`), "ach stop body");
+    assert(achBody.includes(`"type":"achStopPayment"`) && achBody.includes(`"direction":"Debit"`), "ach stop body");
     assert(achBody.includes(`"minAmount":5000`) && achBody.includes(`"description":"Gym"`), "ach stop fields");
 
     label("reasons and stop payment inputs are limited to what Unit accepts");
