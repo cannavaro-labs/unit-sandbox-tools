@@ -50,13 +50,23 @@ export interface ReviewResource {
     relationships?: ReviewRelationships | null;
 }
 
+/** A single-resource response carrying this file's extra fields. */
+export interface ReviewDocument {
+    data: ReviewResource;
+}
+
+/** A list response carrying this file's extra fields. */
+export interface ReviewListDocument {
+    data: ReviewResource[];
+}
+
 /**
  * Parse a single-resource body, keeping this file's extra fields.
  * @param body The response body.
  * @returns The resource.
  */
 export function parseReview(body: string): ReviewResource {
-    return (JSON.parse(body) as { data: ReviewResource }).data;
+    return (JSON.parse(body) as ReviewDocument).data;
 }
 
 /**
@@ -65,7 +75,7 @@ export function parseReview(body: string): ReviewResource {
  * @returns The resources.
  */
 export function parseReviewList(body: string): ReviewResource[] {
-    return (JSON.parse(body) as { data: ReviewResource[] }).data;
+    return (JSON.parse(body) as ReviewListDocument).data;
 }
 
 // ---------------------------------------------------------------------------

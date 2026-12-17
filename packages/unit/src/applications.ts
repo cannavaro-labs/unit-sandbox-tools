@@ -106,8 +106,8 @@ export interface AppAttributes {
     soleProprietorship?: boolean | null;
     message?: string | null;
     contact?: AppContact | null;
-    evaluationFlags?: object | null;
-    decisionReasonCodes?: object | null;
+    evaluationFlags?: unknown;
+    decisionReasonCodes?: unknown;
     documentType?: string | null;
     reason?: string | null;
     reasonCode?: string | null;
@@ -168,7 +168,11 @@ export function parseApplications(body: string): AppResource[] {
  * @returns The program, or "".
  */
 export function applicationProgram(resource: AppResource): string {
-    return resource.attributes?.tags?.["program"] ?? "";
+    const tags = resource.attributes?.tags;
+    if (tags === null || tags === undefined) {
+        return "";
+    }
+    return tags["program"] ?? "";
 }
 
 /**
