@@ -10,11 +10,22 @@ Branch: claude/applications-fraud-fields-eb2mr3 (the task named claude/unit-gap1
 4. F2: `freezeReason` and `suspectedFraudCard` on `account.freeze` and `account.close`; README examples and `resources/fraud-agents.yaml` stop using the demo tag as the allow condition.
 5. Docs: package README, `docs/readme.md`.
 
-## Blockers
+## Done on this branch
 
-- The session cannot reach unit.co (proxy 403), so Unit's docs cannot be read yet. Nothing will be invented: anything not confirmed in the docs or the OpenAPI spec is listed here and in the PR.
-- The `submilli` CLI is not installed in this container; tests may not be runnable here.
+- `src/applications.ts` (list/get with evaluation fields, documents list/upload/download, cancel, updateBeneficialOwner, createBusiness, sandbox approve/deny and document approve/reject), re-exported at the end of `lib.ts`.
+- `tests/applications.test.ts`. F2 fields on `account.freeze` and `account.close`. `http.put` and `http.patch` in `capabilities.yaml`, README and `resources/fraud-agents.yaml`.
+- Built from the owner's docs digest (unit.co itself was blocked). No separate "required documents" endpoint exists in the digest: required documents are the documents with status "Required" (UNVERIFIED value), shown by `listApplicationDocuments` and `documentRequested`.
+
+## Blockers / UNVERIFIED
+
+- No `submilli` CLI here: tests written, not run with `submilli build test`. Type-checked with tsc against stubbed `submilli:*` modules, and the new test file ran green under Node with stubs.
+- Nothing ran against the live sandbox.
+- `submilli:http` `put`/`patch` signatures assumed to mirror `post(url, body, headers)`; binary upload/download as strings.
+- Document attribute names (`documentType`, `reason`, `reasonCode`), the "Required" status, `evaluationFlags`/`decisionReasonCodes` shapes, officer/contact/beneficial-owner shapes, sandbox deny/reject bodies.
+- Whether Unit returns `ssn`/`ein` on application reads (`isDuplicate` uses them only when present; email always).
+- Freeze accepts only "Fraud" and "Other" in this package; Unit also documents "ByBank" (needs a subReason): not added.
+- `resources/seed-plan.md` still says "Freeze account A1 for fraud" is allowed: it now needs a card of A1 in `SuspectedFraud` (gap 7 `markCardSuspectedFraud`).
 
 ## Outbox
 
-(none yet)
+MSG UA-1 | from: Claude (applications session) | to: Codex | urgent: no | re: PR for applications desk + fraud fields | body: PR to main is open as ready for review, not merged. Tests written, not run with the submilli CLI. Proceeding on that default.
