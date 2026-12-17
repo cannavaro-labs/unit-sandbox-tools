@@ -467,6 +467,70 @@ provides:
       type: string
     program:
       type: string
+- name: unit.co/interchange.check
+  description: Read an account's transactions with expected interchange and the gap per card purchase. Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/interest.total
+  description: Total interest accrued over a period (organization token). Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/interestTerms.get
+  description: Read a deposit account's interest terms. Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+- name: unit.co/revenueAccounts.get
+  description: Fetch one revenue, reserve or customer account. Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/revenueAccounts.list
+  description: List the configured accounts of one kind for a program. Read only.
+  fields:
+    accountKind:
+      type: string
+    program:
+      type: string
+- name: unit.co/revenueTransactions.list
+  description: List an account's transactions, newest first, with interchange. Read only.
+  fields:
+    accountId:
+      type: string
+    accountKind:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
 requires:
 - capability: http.get
   filter: host == "api.s.unit.sh"

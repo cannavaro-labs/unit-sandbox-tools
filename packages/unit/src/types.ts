@@ -575,3 +575,182 @@ export interface SandboxCardInput {
     /** Merchant location, such as "Austin, TX". */
     merchantLocation?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Revenue and reserve account reads, interchange and interest checks (src/revenue.ts).
+// ---------------------------------------------------------------------------
+
+/** What an account is for. Unit's public docs give no way to read this from the API, so it comes from configuration. */
+export type AccountKind = "revenue" | "reserve" | "customer";
+
+/** One account the operator knows by id, and what it is. */
+export interface KnownAccount {
+    /** Unit account id. */
+    accountId: string;
+    /** "revenue", "reserve" or "customer". */
+    accountKind: AccountKind;
+}
+
+/** The operator's list of known accounts. Accounts not listed are "customer" when they have a customer, else "". */
+export interface RevenueConfig {
+    /** The known accounts. */
+    accounts: KnownAccount[];
+}
+
+/** An account read for the Revenue desk. Full account and routing numbers are never returned. */
+export interface RevenueAccount {
+    /** Unit account id. */
+    id: string;
+    /** Resource type, such as "depositAccount". */
+    type: string;
+    /** "revenue", "reserve" or "customer" from the config; "" when unknown. */
+    accountKind: string;
+    /** The owner's program (customer tag, else the account's own tag); "" when absent or ambiguous. */
+    program: string;
+    /** Owning customer id; "" when none or several. */
+    customerId: string;
+    /** Account name. */
+    name: string;
+    /** "Open", "Frozen" or "Closed". */
+    status: string;
+    /** Balance in cents. */
+    balanceCents: number;
+    /** Available balance in cents. */
+    availableCents: number;
+    /** Held amount in cents. */
+    holdCents: number;
+    /** ISO timestamp of creation. */
+    createdAt: string;
+    /** The account's tags. */
+    tags: Record<string, string>;
+}
+
+/** One expected-interchange tier. Supplied as data (for example from a read-only volume), never hardcoded here. */
+export interface InterchangeTier {
+    /** Tier name, reported on each transaction it matches. */
+    name: string;
+    /** Percentage part in basis points (100 = 1%), a whole number from 0 to 10000. */
+    rateBps: number;
+    /** Fixed part in cents, a whole number of 0 or more. */
+    fixedCents: number;
+    /** Match these merchant category codes. */
+    merchantTypes?: number[];
+    /** Match this merchant category name, as Unit reports it. */
+    merchantCategory?: string;
+}
+
+/** The expected-tier table. The first tier that matches a transaction wins; a tier with no matcher matches everything. */
+export interface InterchangeTable {
+    /** Tiers in priority order. */
+    tiers: InterchangeTier[];
+}
+
+/** A transaction of a revenue, reserve or customer account, with its interchange. */
+export interface RevenueTransaction {
+    /** Unit transaction id. */
+    id: string;
+    /** Transaction resource type, such as "purchaseTransaction". */
+    type: string;
+    /** The account. */
+    accountId: string;
+    /** "revenue", "reserve" or "customer" from the config; "" when unknown. */
+    accountKind: string;
+    /** The account owner's program. */
+    program: string;
+    /** ISO timestamp. */
+    createdAt: string;
+    /** Amount in cents. */
+    amountCents: number;
+    /** "Debit" or "Credit". */
+    direction: string;
+    /** Summary text. */
+    summary: string;
+    /** Merchant name, or "". */
+    merchantName: string;
+    /** Merchant category name, or "". */
+    merchantCategory: string;
+    /** Merchant category code, or null. */
+    merchantType: number | null;
+    /** Interchange in cents as Unit reports it on the record (UNVERIFIED field name `interchange`); null when absent. */
+    interchangeCents: number | null;
+    /** The matching tier's name; "" when no table was given, nothing matched, or the record is not a card purchase. */
+    tier: string;
+    /** Expected interchange in cents from the table; null when there is no tier. */
+    expectedInterchangeCents: number | null;
+    /** interchangeCents minus expectedInterchangeCents; null when either is unknown. */
+    interchangeGapCents: number | null;
+}
+
+/** Interchange totals over a set of transactions. */
+export interface InterchangeSummary {
+    /** Transactions counted. */
+    transactions: number;
+    /** Transactions with a tier and a reported interchange, which the totals cover. */
+    compared: number;
+    /** Transactions left out for lacking a tier or a reported interchange. */
+    skipped: number;
+    /** Sum of reported interchange over the compared transactions, in cents. */
+    actualCents: number;
+    /** Sum of expected interchange over the compared transactions, in cents. */
+    expectedCents: number;
+    /** actualCents minus expectedCents. */
+    gapCents: number;
+}
+
+/** A page of revenue transactions with the interchange totals of that page. */
+export interface InterchangeReport {
+    /** The page. */
+    page: Page<RevenueTransaction>;
+    /** Totals over the page. */
+    summary: InterchangeSummary;
+}
+
+/** The period of an interest total: send exactly one of the two ranges. */
+export interface InterestPeriod {
+    /** Start, inclusive, RFC3339. With `until`. */
+    since?: string;
+    /** End, inclusive, RFC3339. With `since`. */
+    until?: string;
+    /** First interest month, "YYYY-MM". With `untilInterestMonth`. */
+    sinceInterestMonth?: string;
+    /** Last interest month, "YYYY-MM". With `sinceInterestMonth`. */
+    untilInterestMonth?: string;
+    /** Limit to one account. */
+    accountId?: string;
+    /** Limit to one customer's accounts. */
+    customerId?: string;
+}
+
+/** Total accrued interest for a period. Needs an organization (or bank) token. */
+export interface InterestTotal {
+    /** Total interest in cents. */
+    totalCents: number;
+    /** The account asked about, or "". */
+    accountId: string;
+    /** The customer asked about, or "". */
+    customerId: string;
+    /** The program of the account or customer asked about; "" for an organization-wide total. */
+    program: string;
+    /** Kind of the account asked about, from the config; "" otherwise. */
+    accountKind: string;
+}
+
+/** The interest terms of a deposit account (UNVERIFIED shape: returned as Unit sends it). */
+export interface InterestTerms {
+    /** The account. */
+    accountId: string;
+    /** The account owner's program. */
+    program: string;
+    /** "revenue", "reserve" or "customer" from the config; "" when unknown. */
+    accountKind: string;
+    /** The terms as Unit reports them under `attributes.interestTerms`; empty when none. */
+    terms: Record<string, string | number | boolean | null>;
+}
+
+/** Paging and period of a revenue transaction list. */
+export interface RevenueTransactionOptions extends PageOptions {
+    /** Only transactions after this RFC3339 time. */
+    since?: string;
+    /** Only transactions before this RFC3339 time. */
+    until?: string;
+}

@@ -1361,3 +1361,20 @@ function ownerProgram(record: Resource, cache: Map<string, string>): string {
     }
     return accountProgram(fetchAccount(requireId(accountId, "account id")), cache);
 }
+
+export { checkInterchange, getInterestTerms, getInterestTotal, getRevenueAccount, listRevenueAccounts, listRevenueTransactions } from "./revenue";
+export {
+    AccountKind,
+    InterchangeReport,
+    InterchangeSummary,
+    InterchangeTable,
+    InterchangeTier,
+    InterestPeriod,
+    InterestTerms,
+    InterestTotal,
+    KnownAccount,
+    RevenueAccount,
+    RevenueConfig,
+    RevenueTransaction,
+    RevenueTransactionOptions,
+} from "./types";

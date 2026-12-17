@@ -9,7 +9,14 @@ Branch: claude/unit-gap9-revenue (work branch claude/revenue-reserve-reads-j7xth
 4. PR (draft until tests pass). Do not merge.
 
 ## Findings
-(in progress)
+- No public endpoint for organization (revenue/reserve) accounts in the docs digest. Fallback: read them through the documented account and transaction endpoints, with the kind (`revenue`/`reserve`/`customer`) from a `RevenueConfig` of known account ids passed in.
+- Documented and used: GET /accrued-interest/total (org or bank token), GET /transactions, GET /accounts/:id, GET /customers/:id.
+- UNVERIFIED: `attributes.interchange` on a card transaction; the interest-total response shape; `extraFields[account]=interestTerms`.
+- Built (reads only): src/revenue.ts, tests/revenue.test.ts, six new check() names appended to capabilities.yaml (placed at the end of `provides`; `submilli build check` may reorder).
+- Tests written; run with a node shim only (no submilli CLI here), not with `submilli build check`.
+
+## Status
+Milestone 1 pushed: code, tests, capabilities. Next: PR, README section.
 
 ## Outbox
 (none yet)
