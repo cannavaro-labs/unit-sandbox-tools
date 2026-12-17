@@ -86,6 +86,10 @@ ok(lib.getRevenueAccount("9001").accountKind === "customer" && lib.listRevenueAc
 sim.secrets.UNIT_ORG_ACCOUNTS = "{bad"; reset();
 const bad = throws(() => lib.getRevenueAccount("9001"));
 ok(/UNIT_ORG_ACCOUNTS/.test(bad.message) && sim.checks.length === 0, "malformed secret fails closed, no check call");
+for (const list of [() => lib.listRevenueAccounts("unit"), () => lib.listReserveAccounts("unit")]) {
+  reset();
+  ok(/UNIT_ORG_ACCOUNTS/.test(throws(list).message) && sim.checks.length === 0 && sim.requests.length === 0, "malformed secret: the list reads throw before any check and any request");
+}
 
 // 8. Fetch is live: the id in the list but missing in Unit is an error, not a guess.
 sim.secrets.UNIT_ORG_ACCOUNTS = JSON.stringify({ revenue: ["9999"] });

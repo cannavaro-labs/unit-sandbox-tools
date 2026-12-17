@@ -114,7 +114,9 @@ the package decides it, not the caller or the agent:
    Programs cannot read or write secrets, so nothing an agent sends can change it.
 3. An id that is not in the list is `"customer"`, never revenue or reserve. If the secret
    is unset, every account is `"customer"`. A malformed secret (not that JSON shape, a bad
-   id, an id in both lists) makes the call throw before any policy check or data read.
+   id, an id in both lists) makes the call throw before any policy check and before anything is
+   returned (the list reads throw before any request; the single-account reads have fetched the
+   live account by then).
 
 Why a list and not something from Unit: Unit's docs show no endpoint that lists or
 gets organization (revenue and reserve) accounts, and a deposit account has no field that

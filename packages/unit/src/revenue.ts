@@ -643,9 +643,9 @@ function orgAccounts(): Map<string, string> {
 
 function listOrgAccounts(program: string, accountKind: string, capability: string): RevenueAccount[] {
     const wanted = requireProgram(program);
+    const kinds = orgAccounts();
     check(capability, { program: wanted, accountKind });
 
-    const kinds = orgAccounts();
     const owners = new Map<string, string>();
     const items: RevenueAccount[] = [];
     for (const listed of kinds.keys()) {
