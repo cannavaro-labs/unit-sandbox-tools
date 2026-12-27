@@ -6,7 +6,9 @@
 import { encodeQuery } from "submilli:url";
 import {
     accountIdOf,
+    AddressAttributes,
     Attributes,
+    toCounterpartyAddress,
     customerIdsOf,
     listQuery,
     PageRequest,
@@ -16,7 +18,7 @@ import {
     tagsOf,
     ToOne,
 } from "./internal";
-import { AchReturn, CheckPayment, ReceivedAchPayment, StopPayment, StopPaymentInput } from "./types";
+import { AchReturn, CheckPayment, CheckPaymentPayee, ReceivedAchPayment, StopPayment, StopPaymentInput } from "./types";
 
 // ---------------------------------------------------------------------------
 // Wire shapes (only the fields this file reads).
@@ -35,6 +37,15 @@ export interface ReviewAttributes extends Attributes {
     companyName?: string | null;
     minAmount?: number | null;
     disableReason?: string | null;
+    counterparty?: CheckPayeeAttributes | null;
+    returnCutoffTime?: string | null;
+    originated?: boolean | null;
+}
+
+/** The payee of a check payment as Unit reports it. */
+export interface CheckPayeeAttributes {
+    name?: string | null;
+    address?: AddressAttributes | null;
 }
 
 /** The relationships of those records. */
@@ -469,7 +480,22 @@ export function toCheckPayment(r: ReviewResource, program: string): CheckPayment
         returnReason: text(a?.returnReason),
         rejectReason: text(a?.rejectReason),
         tags: tagsOf(r),
+        counterparty: toCheckPaymentPayee(a?.counterparty),
+        returnCutoffTime: text(a?.returnCutoffTime),
+        originated: a?.originated ?? null,
     };
+}
+
+/**
+ * Map a check payment's payee.
+ * @param c The payee, if Unit reported one.
+ * @returns The payee, or null when absent.
+ */
+export function toCheckPaymentPayee(c: CheckPayeeAttributes | null | undefined): CheckPaymentPayee | null {
+    if (c === undefined || c === null) {
+        return null;
+    }
+    return { name: text(c.name), address: toCounterpartyAddress(c.address) };
 }
 
 /**

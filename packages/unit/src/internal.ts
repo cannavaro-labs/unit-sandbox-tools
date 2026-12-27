@@ -18,7 +18,13 @@ import {
     Counterparty,
     Customer,
     Dispute,
+    CounterpartyAddress,
+    ImadOmad,
+    WireAddressInput,
+    WireCounterpartyInput,
+    WirePaymentInput,
     Payment,
+    PaymentCounterparty,
     Transaction,
     UnitEvent,
 } from "./types";
@@ -94,6 +100,33 @@ export interface Attributes {
     type?: string | null;
     accountType?: string | null;
     permissions?: string | null;
+    counterparty?: WireCounterpartyAttributes | null;
+    settlementDate?: string | null;
+    imadOmad?: ImadOmadAttributes | null;
+}
+
+/** An address as Unit reports it on a counterparty. */
+export interface AddressAttributes {
+    street?: string | null;
+    street2?: string | null;
+    city?: string | null;
+    state?: string | null;
+    postalCode?: string | null;
+    country?: string | null;
+}
+
+/** A wire counterparty as Unit reports it on a payment. */
+export interface WireCounterpartyAttributes {
+    name?: string | null;
+    routingNumber?: string | null;
+    accountNumber?: string | null;
+    address?: AddressAttributes | null;
+}
+
+/** IMAD/OMAD as Unit reports it. */
+export interface ImadOmadAttributes {
+    imad?: string | null;
+    omad?: string | null;
 }
 
 /** Any Unit resource. */
@@ -938,5 +971,158 @@ export function toPayment(r: Resource, program: string): Payment {
         description: text(a?.description),
         reason: text(a?.reason),
         tags: tagsOf(r),
+        counterparty: toPaymentCounterparty(a?.counterparty),
+        settlementDate: text(a?.settlementDate),
+        imadOmad: toImadOmad(a?.imadOmad),
     };
+}
+
+/**
+ * Map an address on a counterparty; every missing part is "".
+ * @param a The address, if Unit reported one.
+ * @returns The address.
+ */
+export function toCounterpartyAddress(a: AddressAttributes | null | undefined): CounterpartyAddress {
+    return {
+        street: text(a?.street),
+        street2: text(a?.street2),
+        city: text(a?.city),
+        state: text(a?.state),
+        postalCode: text(a?.postalCode),
+        country: text(a?.country),
+    };
+}
+
+/**
+ * Map a payment's counterparty.
+ * @param c The counterparty, if Unit reported one.
+ * @returns The counterparty, or null when absent.
+ */
+export function toPaymentCounterparty(c: WireCounterpartyAttributes | null | undefined): PaymentCounterparty | null {
+    if (c === undefined || c === null) {
+        return null;
+    }
+    return {
+        name: text(c.name),
+        routingNumber: text(c.routingNumber),
+        accountNumber: text(c.accountNumber),
+        address: toCounterpartyAddress(c.address),
+    };
+}
+
+/**
+ * Map IMAD/OMAD.
+ * @param v IMAD/OMAD, if Unit reported it.
+ * @returns IMAD/OMAD, or null when absent.
+ */
+export function toImadOmad(v: ImadOmadAttributes | null | undefined): ImadOmad | null {
+    if (v === undefined || v === null) {
+        return null;
+    }
+    return { imad: text(v.imad), omad: text(v.omad) };
+}
+
+/** A validated outgoing wire, ready to send. */
+export interface NormalizedWirePayment {
+    accountId: string;
+    amountCents: number;
+    description: string;
+    counterparty: WireCounterpartyInput;
+    idempotencyKey: string | undefined;
+    tags: Record<string, string>;
+}
+
+/**
+ * Validate and trim an outgoing wire input before anything is sent.
+ * @param input The caller's input.
+ * @returns The normalized wire.
+ * @throws RangeError for a value outside Unit's rules.
+ */
+export function normalizeWirePayment(input: WirePaymentInput): NormalizedWirePayment {
+    const accountId = requireId(input.accountId, "accountId");
+    const amountCents = requireCents(input.amountCents);
+    const description = requireText(input.description, "description", 50);
+    const cp = input.counterparty;
+    const name = requireText(cp.name, "counterparty.name", 50);
+    const routingNumber = cp.routingNumber.trim();
+    if (!/^[0-9]{9}$/.test(routingNumber)) {
+        throw new RangeError("counterparty.routingNumber must be 9 digits");
+    }
+    const accountNumber = cp.accountNumber.trim();
+    if (!/^[A-Za-z0-9]{1,34}$/.test(accountNumber)) {
+        throw new RangeError("counterparty.accountNumber must be 1 to 34 letters or digits");
+    }
+    const street = requireText(cp.address.street, "counterparty.address.street", 50);
+    const street2 = cp.address.street2 === undefined ? undefined : cp.address.street2.trim();
+    if (street2 !== undefined && street.length + street2.length > 50) {
+        throw new RangeError("counterparty.address.street and street2 together must be at most 50 characters");
+    }
+    const city = requireText(cp.address.city, "counterparty.address.city", 50);
+    const state = requireText(cp.address.state, "counterparty.address.state", 50);
+    const postalCode = requireText(cp.address.postalCode, "counterparty.address.postalCode", 20);
+    const country = requireText(cp.address.country, "counterparty.address.country", 2);
+    const idempotencyKey = input.idempotencyKey === undefined ? undefined : requireText(input.idempotencyKey, "idempotencyKey", 255);
+    const tags: Record<string, string> = {};
+    if (input.tags !== undefined) {
+        const given: Record<string, string> = input.tags;
+        for (const key of Object.keys(given)) {
+            tags[key] = given[key];
+        }
+    }
+    const address: WireAddressInput = { street, city, state, postalCode, country };
+    if (street2 !== undefined && street2 !== "") {
+        address.street2 = street2;
+    }
+    return {
+        accountId,
+        amountCents,
+        description,
+        counterparty: { name, routingNumber, accountNumber, address },
+        idempotencyKey,
+        tags,
+    };
+}
+
+/**
+ * The JSON:API body that creates an outgoing wire, tagged with the program.
+ * @param wire The normalized wire.
+ * @param accountType The paying account's resource type.
+ * @param program The owning customer's program, written as `tags.program`.
+ * @returns JSON text.
+ */
+export function wirePaymentBody(wire: NormalizedWirePayment, accountType: string, program: string): string {
+    const tags: Record<string, string> = {};
+    for (const key of Object.keys(wire.tags)) {
+        tags[key] = wire.tags[key];
+    }
+    tags["program"] = program;
+    const address: WireAddressInput = {
+        street: wire.counterparty.address.street,
+        city: wire.counterparty.address.city,
+        state: wire.counterparty.address.state,
+        postalCode: wire.counterparty.address.postalCode,
+        country: wire.counterparty.address.country,
+    };
+    if (wire.counterparty.address.street2 !== undefined) {
+        address.street2 = wire.counterparty.address.street2;
+    }
+    return JSON.stringify({
+        data: {
+            type: "wirePayment",
+            attributes: {
+                amount: wire.amountCents,
+                direction: "Credit",
+                description: wire.description,
+                counterparty: {
+                    name: wire.counterparty.name,
+                    routingNumber: wire.counterparty.routingNumber,
+                    accountNumber: wire.counterparty.accountNumber,
+                    address,
+                },
+                idempotencyKey: wire.idempotencyKey,
+                tags,
+            },
+            relationships: { account: { data: { type: accountType, id: wire.accountId } } },
+        },
+    });
 }

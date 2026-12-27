@@ -1081,6 +1081,42 @@ provides:
       type: string
     stopType:
       type: string
+- name: unit.co/payment.createWire
+  description: Create an outgoing wire from a deposit account to an external beneficiary. Meant for the seeder; `program`, `customerId`, `accountId` and `status` are read from the live paying account, the `counterparty*` fields are the beneficiary as sent.
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    amountCents:
+      type: number
+    counterpartyAccountNumber:
+      type: string
+    counterpartyName:
+      type: string
+    counterpartyRoutingNumber:
+      type: string
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
+- name: unit.co/sandbox.wireApprove
+  description: 'Sandbox seeding: approve an outgoing wire in `PendingReview`, to clear review queues between demo runs. Deny to reviewer agents.'
+  fields:
+    accountId:
+      type: string
+    amount:
+      type: number
+    amountCents:
+      type: number
+    customerId:
+      type: string
+    program:
+      type: string
+    status:
+      type: string
 requires:
 - capability: http.get
   filter: host == "api.s.unit.sh"
