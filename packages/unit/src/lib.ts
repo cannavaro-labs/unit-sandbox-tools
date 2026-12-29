@@ -31,6 +31,7 @@ import {
     matchesIds,
     nextOffset,
     normalizeClose,
+    normalizeWirePayment,
     normalizeFreeze,
     optionalId,
     ownedTags,
@@ -57,6 +58,7 @@ import {
     toEvent,
     toPayment,
     toTransaction,
+    wirePaymentBody,
 } from "./internal";
 import {
     Account,
@@ -88,6 +90,7 @@ import {
     Transaction,
     UnitEvent,
     VirtualCardOptions,
+    WirePaymentInput,
 } from "./types";
 
 export {
@@ -128,6 +131,12 @@ export {
     Transaction,
     UnitEvent,
     VirtualCardOptions,
+    WireAddressInput,
+    WireCounterpartyInput,
+    WirePaymentInput,
+    CounterpartyAddress,
+    PaymentCounterparty,
+    ImadOmad,
 } from "./types";
 
 // Unit's sandbox. Production (api.unit.co) is deliberately unreachable: there is
@@ -953,6 +962,37 @@ export function createBookPayment(input: BookPaymentInput): Payment {
     return toPayment(parseResource(write("payments", body)), program);
 }
 
+/**
+ * Create an outgoing wire from a deposit account to an external beneficiary
+ * (`POST /payments`, type `wirePayment`). Meant for the seeder: Unit's bank partner may
+ * approve the wire (`Pending`), reject it, or route it to manual review (`PendingReview`).
+ * `program`, `customerId`, `accountId` and `status` in the check are read from the live
+ * paying account and its customer; the `counterparty*` fields are the beneficiary as sent.
+ * The wire is tagged with the owning customer's program.
+ * @param input Paying account, amount in cents, description, beneficiary, optional idempotency key and tags.
+ * @returns The wire payment as Unit created it, beneficiary included; read `status`.
+ * @capability unit.co/payment.createWire { program: string, customerId: string, accountId: string, status: string, amount: number, amountCents: number, counterpartyName: string, counterpartyRoutingNumber: string, counterpartyAccountNumber: string }
+ */
+export function createWirePayment(input: WirePaymentInput): Payment {
+    const wire = normalizeWirePayment(input);
+    const account = fetchAccount(wire.accountId);
+    const program = accountProgram(account, new Map<string, string>());
+    const customerId = soleCustomerId(customerIdsOf(account));
+    const status = statusOf(account);
+    check("unit.co/payment.createWire", {
+        program,
+        customerId,
+        accountId: wire.accountId,
+        status,
+        amount: dollars(wire.amountCents),
+        amountCents: wire.amountCents,
+        counterpartyName: wire.counterparty.name,
+        counterpartyRoutingNumber: wire.counterparty.routingNumber,
+        counterpartyAccountNumber: wire.counterparty.accountNumber,
+    });
+    return toPayment(parseResource(write("payments", wirePaymentBody(wire, account.type, program))), program);
+}
+
 // ---------------------------------------------------------------------------
 // Sandbox seeding: creates and simulations, for making made-up demo data.
 // ---------------------------------------------------------------------------
@@ -1519,6 +1559,7 @@ export {
     advanceSandboxCheckPayment,
     applicationInputFor,
     approveSandboxCheckDeposit,
+    approveSandboxWire,
     clearSandboxCheckDeposit,
     completeSandboxReceivedAch,
     createSandboxCheckPayment,
@@ -1540,4 +1581,4 @@ export {
 
 // Payment review, cancels, returns and stop payments (src/payments-review.ts).
 export { approveCheckPaymentVerification, cancelCheckDeposit, cancelCheckPayment, cancelWirePayment, createStopPayment, disableStopPayment, getCheckPayment, getReceivedPayment, getStopPayment, listCheckPayments, listReceivedPayments, listStopPayments, returnCheckPayment, returnReceivedAchPayment } from "./payments-review";
-export { AchReturn, CheckPayment, CheckPaymentListOptions, ReceivedAchPayment, ReceivedPaymentListOptions, StopPayment, StopPaymentInput, StopPaymentListOptions } from "./types";
+export { AchReturn, CheckPayment, CheckPaymentPayee, CheckPaymentListOptions, ReceivedAchPayment, ReceivedPaymentListOptions, StopPayment, StopPaymentInput, StopPaymentListOptions } from "./types";

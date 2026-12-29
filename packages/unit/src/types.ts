@@ -384,6 +384,45 @@ export interface Payment {
     reason: string;
     /** The payment's tags. */
     tags: Record<string, string>;
+    /**
+     * The party on the other side of a wire (the beneficiary of an outgoing wire), when Unit
+     * reports one. Null for payments without a counterparty, such as book payments.
+     */
+    counterparty: PaymentCounterparty | null;
+    /** Settlement date as Unit reports it, or "" when Unit does not report one. */
+    settlementDate: string;
+    /** FedWire IMAD/OMAD, present once a wire has been sent and processed; null otherwise. */
+    imadOmad: ImadOmad | null;
+}
+
+/** A postal address on a payment's counterparty. Missing parts are "". */
+export interface CounterpartyAddress {
+    street: string;
+    /** Second address line, or "". */
+    street2: string;
+    city: string;
+    state: string;
+    postalCode: string;
+    /** Two-letter country code, or "" when Unit does not report it. */
+    country: string;
+}
+
+/** The counterparty (beneficiary) of a wire payment, as Unit reports it on the payment. */
+export interface PaymentCounterparty {
+    /** Counterparty name. */
+    name: string;
+    /** 9-digit routing number, or "". */
+    routingNumber: string;
+    /** Account number, or "". */
+    accountNumber: string;
+    /** Counterparty address; every part "" when Unit reports no address. */
+    address: CounterpartyAddress;
+}
+
+/** FedWire Input/Output Message Accountability Data. Missing parts are "". */
+export interface ImadOmad {
+    imad: string;
+    omad: string;
 }
 
 /** The result of a sandbox application. */
@@ -512,7 +551,47 @@ export interface BookPaymentInput {
     idempotencyKey?: string;
 }
 
-/** A sandbox individual application. Use made-up data only. */
+/** An address for the beneficiary of an outgoing wire. */
+export interface WireAddressInput {
+    street: string;
+    /** Second address line. `street` and `street2` together at most 50 characters. */
+    street2?: string;
+    city: string;
+    state: string;
+    postalCode: string;
+    /** Two-letter country code, such as "US". */
+    country: string;
+}
+
+/** The beneficiary of an outgoing wire. */
+export interface WireCounterpartyInput {
+    /** Beneficiary name. */
+    name: string;
+    /** Beneficiary bank routing number, 9 digits. */
+    routingNumber: string;
+    /** Beneficiary account number. */
+    accountNumber: string;
+    /** Beneficiary address. */
+    address: WireAddressInput;
+}
+
+/** An outgoing wire payment to create. */
+export interface WirePaymentInput {
+    /** Deposit account the wire leaves. */
+    accountId: string;
+    /** Amount in cents, a positive integer. */
+    amountCents: number;
+    /** Description, 1 to 50 characters. */
+    description: string;
+    /** The beneficiary. */
+    counterparty: WireCounterpartyInput;
+    /** Unit idempotency key; pass the same one when retrying the same wire. */
+    idempotencyKey?: string;
+    /** Extra tags. `program` is always set to the owning customer's program, whatever is passed here. */
+    tags?: Record<string, string>;
+}
+
+
 export interface IndividualApplicationInput {
     /** Program to tag the application and its customer with, such as "harbor". */
     program: string;
@@ -1039,6 +1118,23 @@ export interface CheckPayment {
     rejectReason: string;
     /** The check payment's tags. */
     tags: Record<string, string>;
+    /** The payee, when Unit reports one; null otherwise. */
+    counterparty: CheckPaymentPayee | null;
+    /**
+     * ISO timestamp by which extra verification must be approved or a return requested,
+     * or "" when Unit does not report it.
+     */
+    returnCutoffTime: string;
+    /** True when the check was originated through Unit (print and mail), false when it was presented for payment; null when Unit does not report it. */
+    originated: boolean | null;
+}
+
+/** The payee of a check payment. */
+export interface CheckPaymentPayee {
+    /** Payee name, or "". */
+    name: string;
+    /** Payee address; every part "" when Unit reports no address. */
+    address: CounterpartyAddress;
 }
 
 /** Paging and an optional status for `listCheckPayments`. */

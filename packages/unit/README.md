@@ -168,6 +168,7 @@ sandbox.
 | `unit.co/authorizationRequest.approve` | `approveAuthorizationRequest` | `program`, `customerId`, `accountId`, `cardId`, `status`, `amount`, `merchantName`, `merchantCategory` |
 | `unit.co/authorizationRequest.decline` | `declineAuthorizationRequest` | `program`, `customerId`, `accountId`, `cardId`, `status`, `amount`, `merchantName`, `merchantCategory`, `reason` |
 | `unit.co/payment.createBook` | `createBookPayment` | `program`, `customerId`, `accountId`, `status`, `counterpartyAccountId`, `counterpartyCustomerId`, `counterpartyProgram`, `amount` |
+| `unit.co/payment.createWire` | `createWirePayment` | `program`, `customerId`, `accountId`, `status`, `amount`, `amountCents`, `counterpartyName`, `counterpartyRoutingNumber`, `counterpartyAccountNumber` |
 
 ### Applications
 
@@ -244,6 +245,7 @@ can allow seeding for program `unit` only (`program == "unit"`). Not run against
 | `unit.co/sandbox.checkPaymentAdvance` | `advanceSandboxCheckPayment` | `program`, `customerId`, `accountId`, `status`, `amount` |
 | `unit.co/sandbox.wireReceive` | `receiveSandboxWire` | `program`, `customerId`, `accountId`, `amount` |
 | `unit.co/sandbox.wireTransmit` | `transmitSandboxWire` | `program`, `customerId`, `accountId`, `status`, `amount` |
+| `unit.co/sandbox.wireApprove` | `approveSandboxWire` | `program`, `customerId`, `accountId`, `status`, `amount`, `amountCents` |
 | `unit.co/sandbox.receivedAchCreate` | `createSandboxReceivedAch` | `program`, `customerId`, `accountId`, `amount` |
 | `unit.co/sandbox.receivedAchComplete` | `completeSandboxReceivedAch` | `program`, `customerId`, `accountId`, `status`, `amount` |
 
@@ -316,3 +318,18 @@ Wires are listed and read with `listPayments` and `getPayment`.
 Demo limits: Unit requires additional verification only for checks over about $25,000, so a rule on `checkPayment.approveVerification` must allow amounts above that (for example `amount <= 30000`).
 
 Not built, on purpose: Unit's API has no approve or reject call for wires or check deposits (Dashboard only). Wire and check deposit review stay in the Dashboard.
+
+### Wire and check review fields
+
+`Payment` (from `listPayments` / `getPayment`) also carries `counterparty` (the wire beneficiary:
+`name`, `routingNumber`, `accountNumber`, `address` with `street`, `street2`, `city`, `state`,
+`postalCode`, `country`), `settlementDate` and `imadOmad` (`imad`, `omad`). `counterparty` and
+`imadOmad` are `null` when Unit does not report them; missing text is `""`. `reason` was already there.
+
+`CheckPayment` (from `listCheckPayments` / `getCheckPayment`) also carries `counterparty` (the payee:
+`name`, `address`), `returnCutoffTime` and `originated` (`true`, `false`, or `null` when not reported).
+`deliveryStatus` was already there.
+
+`createWirePayment(input)` creates an outgoing wire (`POST /payments`, type `wirePayment`) and is meant
+for the seeder. `approveSandboxWire(paymentId)` simulates approving a wire in `PendingReview`
+(`POST /sandbox/wire/approve`). Neither has run against the live sandbox: UNVERIFIED.

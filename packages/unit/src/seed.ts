@@ -383,6 +383,43 @@ export function transmitSandboxWire(paymentId: string): SeedResult {
 }
 
 /**
+ * Sandbox seeding: approve an outgoing wire in `PendingReview`, so the seeder can clear review
+ * queues between demo runs. Unit's docs give `POST /sandbox/wire/approve` with data type
+ * `approveWirePayment` and say the simulation response does not include the payment status, so the
+ * wire is read back afterwards. The docs' example names the payment relationship type
+ * `fedWirePayment`; that is UNVERIFIED. Reviewer agents should be denied this capability.
+ * @param paymentId Unit wire payment id.
+ * @returns The wire payment as read back after the call.
+ * @capability unit.co/sandbox.wireApprove { program: string, customerId: string, accountId: string, status: string, amount: number, amountCents: number }
+ */
+export function approveSandboxWire(paymentId: string): SeedResult {
+    const id = requireId(paymentId, "paymentId");
+    const record = fetchRecord("payments/", id);
+    if (record.type !== "wirePayment") {
+        throw new Error("Only a wire payment can be approved with this function");
+    }
+    const program = ownerProgram(record);
+    const amountCents = requireAmount(record);
+    check("unit.co/sandbox.wireApprove", {
+        program,
+        customerId: soleCustomerId(customerIdsOf(record)),
+        accountId: accountIdOf(record),
+        status: statusOf(record),
+        amount: dollars(amountCents),
+        amountCents,
+    });
+    requireStatusIn(record, ["PendingReview"], "wire payment");
+    const body = JSON.stringify({
+        data: {
+            type: "approveWirePayment",
+            relationships: { payment: { data: { type: "fedWirePayment", id } } },
+        },
+    });
+    write("sandbox/wire/approve", body);
+    return result(fetchRecord("payments/", id), program);
+}
+
+/**
  * Sandbox seeding: create a received ACH payment and leave it `Pending`, so it can be returned or
  * stopped before it completes (unlike `receiveSandboxAch`, which completes it). Complete it with
  * `completeSandboxReceivedAch`.
